@@ -67,6 +67,12 @@ export const BOW = {
   stickTime: 18, // jak dlouho trčí šíp v zemi
 }
 
+// Výchozí nastavení (hlasitost v %, citlivost jako násobek základu).
+export const SETTINGS = {
+  volume: 80,
+  sensitivity: 1,
+}
+
 export const IDLE_CLIP = 'Melee_2H_Idle'
 export const ATTACKS = [
   'Melee_2H_Attack_Slice',

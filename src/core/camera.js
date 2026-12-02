@@ -22,6 +22,13 @@ export function createCameraRig(g) {
     rig.distance = CAMERA.startDistance
     rig.fov = CAMERA.fov
     rig.look.set(0, 1.35, 0)
+    rig.sens = 1
+  }
+
+  // citlivost myši (násobek základní rychlosti otáčení)
+  rig.setSensitivity = (m) => {
+    const n = Number(m)
+    rig.sens = Number.isFinite(n) ? Math.min(3, Math.max(0.2, n)) : 1
   }
 
   // přiblížení/oddálení na klávesách 6 a 7
@@ -38,8 +45,8 @@ export function createCameraRig(g) {
 
   window.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== g.renderer.domElement) return
-    rig.yaw -= e.movementX * 0.0026
-    rig.pitch = THREE.MathUtils.clamp(rig.pitch + e.movementY * 0.0022, -0.32, 1.05)
+    rig.yaw -= e.movementX * 0.0026 * rig.sens
+    rig.pitch = THREE.MathUtils.clamp(rig.pitch + e.movementY * 0.0022 * rig.sens, -0.32, 1.05)
   })
 
   return rig

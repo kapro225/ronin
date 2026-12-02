@@ -6,7 +6,12 @@ import { store } from '../ui/store.js'
 let actx = null
 let master = null
 let muted = false
+let volume = 0.8 // 0..1, nastavuje se z UI
 const MASTER_GAIN = 0.9
+
+function gainValue() {
+  return muted ? 0.0001 : volume * MASTER_GAIN
+}
 
 export function audio() {
   if (!actx) {
@@ -15,7 +20,7 @@ export function audio() {
     actx = new AC()
 
     master = actx.createGain()
-    master.gain.value = muted ? 0.0001 : MASTER_GAIN
+    master.gain.value = gainValue()
     const comp = actx.createDynamicsCompressor()
     comp.threshold.value = -16
     comp.knee.value = 24
@@ -37,9 +42,23 @@ export function setMuted(on) {
   muted = on
   if (master && actx) {
     master.gain.cancelScheduledValues(actx.currentTime)
-    master.gain.setTargetAtTime(on ? 0.0001 : MASTER_GAIN, actx.currentTime, 0.02)
+    master.gain.setTargetAtTime(gainValue(), actx.currentTime, 0.02)
   }
   store.set({ muted: on })
+}
+
+// Hlasitost v procentech 0..100.
+export function setVolume(v) {
+  const n = Number(v)
+  volume = Number.isFinite(n) ? Math.min(1, Math.max(0, n / 100)) : 0.8
+  if (master && actx) {
+    master.gain.cancelScheduledValues(actx.currentTime)
+    master.gain.setTargetAtTime(gainValue(), actx.currentTime, 0.02)
+  }
+}
+
+export function getVolume() {
+  return Math.round(volume * 100)
 }
 
 export function isMuted() {
@@ -47,7 +66,7 @@ export function isMuted() {
 }
 
 export function audioState() {
-  return { state: actx ? actx.state : 'none', muted, gain: master ? master.gain.value : null }
+  return { state: actx ? actx.state : 'none', muted, volume: getVolume(), gain: master ? master.gain.value : null }
 }
 
 function noiseBuffer(ctx, dur) {
