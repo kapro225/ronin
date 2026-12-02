@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BOW } from '../config.js'
+import { BOW, ENEMY_ARROW } from '../config.js'
 import { sfx } from '../systems/audio.js'
 import { emitSparks } from '../systems/fx.js'
 import { bowMuzzle } from './weapons.js'
@@ -50,6 +50,48 @@ export function shootArrow(g) {
   })
 }
 
+// Šíp střelce: letí na hráčův hrudník s balistickou korekcí.
+export function shootEnemyArrow(g, enemy) {
+  const template = g.weapons && g.weapons.arrowTemplate
+  if (!template) return
+
+  const origin = new THREE.Vector3()
+  if (enemy.bow && enemy.bow.hand) {
+    enemy.bow.hand.getWorldPosition(origin)
+  } else {
+    origin.copy(enemy.root.position).setY(enemy.root.position.y + 1.2)
+  }
+  const fwd = new THREE.Vector3(Math.sin(enemy.facing), 0, Math.cos(enemy.facing))
+  origin.addScaledVector(fwd, 0.35)
+
+  const target = g.player.group.position.clone().setY(g.player.group.position.y + 1.05)
+  const dist = origin.distanceTo(target)
+  const aim = target.clone().sub(origin).normalize()
+  const flight = dist / ENEMY_ARROW.speed
+  aim.y += (0.5 * ENEMY_ARROW.gravity * flight) / ENEMY_ARROW.speed
+  aim.normalize()
+
+  const mesh = template.clone(true)
+  mesh.scale.setScalar(ENEMY_ARROW.scale)
+  mesh.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+  })
+  mesh.position.copy(origin)
+  mesh.quaternion.setFromUnitVectors(FORWARD, aim)
+  g.scene.add(mesh)
+
+  g.projectiles.push({
+    mesh,
+    vel: aim.clone().multiplyScalar(ENEMY_ARROW.speed),
+    life: 6,
+    hostile: true,
+    damage: ENEMY_ARROW.damage,
+  })
+}
+
 export function updateArrows(g, dt) {
   const alive = g.projectiles
 
@@ -61,8 +103,22 @@ export function updateArrows(g, dt) {
     const prev = a.mesh.position.clone()
     a.mesh.position.addScaledVector(a.vel, dt)
 
+    // nepřátelský šíp: zásah hráče
+    if (a.hostile) {
+      const pp = g.player.group.position
+      const center = new THREE.Vector3(pp.x, pp.y + 1.0, pp.z)
+      if (!g.player.dead && distSqPointSegment(center, prev, a.mesh.position) <= ENEMY_ARROW.radius * ENEMY_ARROW.radius) {
+        g.hurtPlayer(a.damage)
+        emitSparks(center, 10)
+        sfx.arrowHit()
+        remove(alive, i)
+        g.scene.remove(a.mesh)
+        continue
+      }
+    }
+
     let hit = null
-    for (const e of g.enemies) {
+    if (!a.hostile) for (const e of g.enemies) {
       if (e.dead) continue
       const center = e.root.position.clone().setY(e.root.position.y + 1.05)
       if (distSqPointSegment(center, prev, a.mesh.position) <= BOW.radius * BOW.radius) {

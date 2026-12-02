@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { ENEMY, ENEMY_ATTACKS, ENEMY_TYPES } from '../config.js'
 import { sfx } from '../systems/audio.js'
+import { shootEnemyArrow } from './projectile.js'
 import { emitSparks } from '../systems/fx.js'
 import { attachBow, attachSword, damagePlayer } from './player.js'
 
@@ -132,6 +133,7 @@ export class Enemy {
         this.firing = false
         this.aimShown = false
         this.play('Ranged_Bow_Release', 0.06, { once: true })
+        shootEnemyArrow(g, this)
         this.cooldown = s.cooldown + Math.random() * 0.8
       }
     } else if (dist < s.keepMin) {

@@ -89,6 +89,15 @@ export const SETTINGS = {
   sensitivity: 1,
 }
 
+// Nepřátelský šíp: pomalejší a slabší než hráčův, dá se uhnout i zablokovat.
+export const ENEMY_ARROW = {
+  damage: 14,
+  speed: 22,
+  gravity: 5,
+  radius: 0.5,
+  scale: 0.7,
+}
+
 export const IDLE_CLIP = 'Melee_2H_Idle'
 export const ATTACKS = [
   'Melee_2H_Attack_Slice',

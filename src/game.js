@@ -61,6 +61,7 @@ export async function bootGame() {
   }
 
   g.player = createPlayer(g)
+  g.hurtPlayer = (n) => damagePlayer(g, n)
   g.cam = createCameraRig(g)
 
   try {
