@@ -327,6 +327,12 @@ function debugApi(g) {
       spawnWave(g)
     },
     spawnArcher: () => spawnEnemy(g, 0, { count: 1, typeIndex: 2, hpScale: 1 }),
+    setWave: async (n) => {
+      g.run.wave = Math.max(1, Math.round(Number(n)) || 1)
+      clearEnemies(g)
+      await spawnWave(g)
+      return g.enemies.length
+    },
     get weapon() {
       return g.player.weapon
     },

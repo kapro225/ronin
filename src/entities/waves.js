@@ -19,6 +19,18 @@ export function waveHpScale(wave) {
   return Math.min(2, 1 + (wave - 1) * 0.1)
 }
 
+const ARCHER_INDEX = ENEMY_TYPES.findIndex((t) => t.archer)
+
+// Složení vlny: první sloty se střídají 0/1, střelci od 3. vlny nahrazují poslední sloty.
+export function waveTypes(wave, count) {
+  const types = Array.from({ length: count }, (_, i) => i % 2)
+  const archers = wave >= 6 ? 2 : wave >= 3 ? 1 : 0
+  for (let n = 0; n < Math.min(archers, count); n++) {
+    types[count - 1 - n] = ARCHER_INDEX
+  }
+  return types
+}
+
 export async function spawnEnemy(g, i, { count = 2, hpScale = 1, typeIndex = i % ENEMY_TYPES.length } = {}) {
   const type = ENEMY_TYPES[typeIndex]
   const file = ENEMY.models[type.model ?? i % ENEMY.models.length]
@@ -55,7 +67,10 @@ export async function spawnWave(g) {
   g.enemies.length = 0
   const count = waveCount(g.run.wave)
   const hpScale = waveHpScale(g.run.wave)
-  for (let i = 0; i < count; i++) await spawnEnemy(g, i, { count, hpScale })
+  const types = waveTypes(g.run.wave, count)
+  for (let i = 0; i < count; i++) {
+    await spawnEnemy(g, i, { count, hpScale, typeIndex: types[i] })
+  }
   g.waves.spawned = true
   g.waves.cleared = false
   g.syncRunUI()
