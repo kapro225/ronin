@@ -24,7 +24,7 @@ import {
   updatePlayer,
 } from './entities/player.js'
 import { clearArrows, updateArrows } from './entities/projectile.js'
-import { clearEnemies, createWaves, spawnWave, updateWaves } from './entities/waves.js'
+import { clearEnemies, createWaves, spawnEnemy, spawnWave, updateWaves } from './entities/waves.js'
 import { audio, audioState, setVolume, sfx } from './systems/audio.js'
 import { initFx, shake, updateSparks } from './systems/fx.js'
 import { loadSettings, saveSettings } from './systems/settings.js'
@@ -325,6 +325,7 @@ function debugApi(g) {
       g.run.wave++
       spawnWave(g)
     },
+    spawnArcher: () => spawnEnemy(g, 0, { count: 1, typeIndex: 2, hpScale: 1 }),
     get weapon() {
       return g.player.weapon
     },

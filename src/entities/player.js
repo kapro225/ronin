@@ -69,6 +69,7 @@ export async function initPlayer(g, knight, clips, assets) {
   const p = g.player
   p.clips = clips
   p.swordTemplate = assets.sword
+  p.bowTemplate = assets.bow
 
   p.model = knight.scene
   normalizeCharacter(p.model, PLAYER.height)
@@ -104,6 +105,24 @@ export function attachSword(root, template) {
     }
   })
   slot.add(sword)
+}
+
+export function attachBow(root, template) {
+  if (!template) return null
+  const slot = findNode(root, 'handslot.r', 'hand.r')
+  if (!slot) return null
+  const bow = template.clone(true)
+  bow.scale.setScalar(0.62)
+  bow.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+  })
+  const holder = new THREE.Group()
+  holder.add(bow)
+  slot.add(holder)
+  return { holder, hand: slot }
 }
 
 export function playClip(g, name, fade = 0.18, { once = false, timeScale = 1, restart = false } = {}) {

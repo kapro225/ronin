@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { ENEMY } from '../config.js'
+import { ENEMY, ENEMY_TYPES } from '../config.js'
 import { normalizeCharacter } from '../core/loader.js'
 import { Enemy } from './enemy.js'
 import { healPlayer } from './player.js'
@@ -19,8 +19,9 @@ export function waveHpScale(wave) {
   return Math.min(2, 1 + (wave - 1) * 0.1)
 }
 
-export async function spawnEnemy(g, i, { count = 2, hpScale = 1 } = {}) {
-  const file = ENEMY.models[i % ENEMY.models.length]
+export async function spawnEnemy(g, i, { count = 2, hpScale = 1, typeIndex = i % ENEMY_TYPES.length } = {}) {
+  const type = ENEMY_TYPES[typeIndex]
+  const file = ENEMY.models[type.model ?? i % ENEMY.models.length]
   const gltf = await g.loader.loadAsync(file)
   const root = new THREE.Group()
   const m = gltf.scene
@@ -38,7 +39,7 @@ export async function spawnEnemy(g, i, { count = 2, hpScale = 1 } = {}) {
   )
   g.scene.add(root)
 
-  const enemy = new Enemy(g, root, m, i)
+  const enemy = new Enemy(g, root, m, i, typeIndex)
   enemy.maxHp = Math.round(ENEMY.maxHp * hpScale)
   enemy.hp = enemy.maxHp
   enemy.facing = Math.atan2(

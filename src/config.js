@@ -39,8 +39,24 @@ export const ENEMY = {
 
 // Dva typy soupeřů: lišák je rychlý a uhýbá/blokuje, barbar je pomalý a tluče.
 export const ENEMY_TYPES = [
-  { speedWalk: 2.7, speedRun: 5.0, damage: 10, range: 2.6, cooldown: 1.2, recover: 0.45, blockChance: 0.45 },
-  { speedWalk: 2.0, speedRun: 4.2, damage: 16, range: 2.9, cooldown: 1.85, recover: 0.2, blockChance: 0.12 },
+  { model: 0, speedWalk: 2.7, speedRun: 5.0, damage: 10, range: 2.6, cooldown: 1.2, recover: 0.45, blockChance: 0.45 },
+  { model: 1, speedWalk: 2.0, speedRun: 4.2, damage: 16, range: 2.9, cooldown: 1.85, recover: 0.2, blockChance: 0.12 },
+  // střelec: drží si odstup a nestřílí na blízko
+  {
+    model: 0,
+    archer: true,
+    speedWalk: 2.5,
+    speedRun: 4.2,
+    damage: 14,
+    range: 9,
+    cooldown: 2.2,
+    recover: 0,
+    blockChance: 0,
+    keepMin: 7,
+    keepMax: 14,
+    aimTime: 0.9,
+    shootRange: 22,
+  },
 ]
 
 export const WALK_SPEED = 2.4

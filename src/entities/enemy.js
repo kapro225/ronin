@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { ENEMY, ENEMY_ATTACKS, ENEMY_TYPES } from '../config.js'
 import { sfx } from '../systems/audio.js'
 import { emitSparks } from '../systems/fx.js'
-import { attachSword, damagePlayer } from './player.js'
+import { attachBow, attachSword, damagePlayer } from './player.js'
 
 // Jeden nepřítel: model, health bar, AI (přiblížení, útok, stagger, smrt).
 export class Enemy {
-  constructor(g, root, model, index) {
+  constructor(g, root, model, index, typeIndex = index % ENEMY_TYPES.length) {
     this.g = g
     this.root = root
     this.model = model
@@ -17,7 +17,11 @@ export class Enemy {
       this.actions.set(name, this.mixer.clipAction(clip))
     }
 
-    this.stats = ENEMY_TYPES[index % ENEMY_TYPES.length]
+    this.stats = ENEMY_TYPES[typeIndex]
+    this.archer = !!this.stats.archer
+    this.firing = false
+    this.drawTimer = 0
+    this.aimShown = false
     this.hp = ENEMY.maxHp
     this.maxHp = ENEMY.maxHp
     this.dead = false
@@ -56,7 +60,11 @@ export class Enemy {
     this.bar = makeHealthBar()
     root.add(this.bar)
 
-    attachSword(model, g.player.swordTemplate)
+    if (this.archer) {
+      this.bow = attachBow(model, g.player.bowTemplate)
+    } else {
+      attachSword(model, g.player.swordTemplate)
+    }
 
     this.mixer.addEventListener('finished', (e) => {
       if (e.action === this.attackAction) {
@@ -93,6 +101,61 @@ export class Enemy {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff))
     this.facing += diff * Math.min(1, dt * speed)
     this.model.rotation.y = this.facing
+  }
+
+  updateArcher(g, dt, dist, dir) {
+    const s = this.stats
+    const strafe = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(this.circleDir)
+
+    this.circleTimer -= dt
+    if (this.circleTimer <= 0) {
+      this.circleDir *= -1
+      this.circleTimer = 2 + Math.random() * 3
+    }
+
+    this.faceTowards(dir, dt, 7)
+
+    // moc blízko -> zrušit míření a couvat
+    if (this.firing && dist < s.keepMin * 0.7) {
+      this.firing = false
+      this.aimShown = false
+      this.play('Ranged_Bow_Idle', 0.15)
+    }
+
+    if (this.firing) {
+      this.drawTimer += dt
+      if (!this.aimShown && this.drawTimer >= s.aimTime * 0.55) {
+        this.aimShown = true
+        this.play('Ranged_Bow_Aiming_Idle', 0.2)
+      }
+      if (this.drawTimer >= s.aimTime) {
+        this.firing = false
+        this.aimShown = false
+        this.play('Ranged_Bow_Release', 0.06, { once: true })
+        this.cooldown = s.cooldown + Math.random() * 0.8
+      }
+    } else if (dist < s.keepMin) {
+      this.play('Walking_Backwards', 0.25)
+      this.root.position.addScaledVector(dir, -s.speedWalk * 1.15 * dt)
+      this.root.position.addScaledVector(strafe, s.speedWalk * 0.45 * dt)
+    } else if (dist > s.keepMax) {
+      this.play('Walking_A', 0.25)
+      this.root.position.addScaledVector(dir, s.speedWalk * dt)
+      this.root.position.addScaledVector(strafe, s.speedWalk * 0.35 * dt)
+    } else {
+      this.play('Ranged_Bow_Idle', 0.3)
+      this.root.position.addScaledVector(strafe, s.speedWalk * 0.35 * dt)
+      const mid = (s.keepMin + s.keepMax) / 2
+      this.root.position.addScaledVector(dir, (dist - mid) * 0.35 * dt)
+      if (this.cooldown <= 0 && dist <= s.shootRange) {
+        this.firing = true
+        this.drawTimer = 0
+        this.aimShown = false
+        this.play('Ranged_Bow_Draw', 0.15, { once: true })
+      }
+    }
+
+    poseBow(this)
   }
 
   startAttack(g) {
@@ -197,6 +260,13 @@ export class Enemy {
     if (g.player.dead) {
       this.play('Idle_A', 0.25)
       this.faceTowards(dir, dt, 5)
+      this.mixer.update(dt)
+      return
+    }
+
+    // střelec: drží odstup, natahuje luk a nestřílí na blízko
+    if (this.archer) {
+      this.updateArcher(g, dt, dist, dir)
       this.mixer.update(dt)
       return
     }
@@ -342,4 +412,23 @@ function playEnemySwing(g, pos) {
   const d = Math.hypot(dx, dz, pos.y - cam.position.y)
   const vol = THREE.MathUtils.clamp(0.55 - d / 70, 0.1, 0.5)
   sfx.enemySwing(pan, vol)
+}
+
+// Luk střelce držíme svisle a rovinou po směru pohledu (stejně jako u hráče).
+const _bowBasis = new THREE.Matrix4()
+const _bowTarget = new THREE.Quaternion()
+const _bowHand = new THREE.Quaternion()
+const _bowFwd = new THREE.Vector3()
+const _bowRight = new THREE.Vector3()
+const BOW_UP = new THREE.Vector3(0, 1, 0)
+
+function poseBow(e) {
+  if (!e.bow) return
+  _bowFwd.set(Math.sin(e.facing), 0, Math.cos(e.facing))
+  _bowRight.set(_bowFwd.z, 0, -_bowFwd.x)
+  _bowBasis.makeBasis(_bowFwd, _bowRight, BOW_UP)
+  _bowTarget.setFromRotationMatrix(_bowBasis)
+  e.bow.hand.updateWorldMatrix(true, false)
+  e.bow.hand.getWorldQuaternion(_bowHand)
+  e.bow.holder.quaternion.copy(_bowHand.invert().multiply(_bowTarget))
 }
