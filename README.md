@@ -45,6 +45,10 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - sluneční kotouč, vrstvené siluety kopců na horizontu, mraky a prach ve vzduchu
 - podlaha se posouvá s hráčem a textura zůstává ukotvená ve světě, takže krajina nekončí
 - roztroušené kameny jako orientační body (bez kolizí)
+- les kolem hráče: borovice, zelené listnáče a podzimní stromy v teplých barvách
+- potůčky s meandry, tmavým dnem a průhlednou hladinou s odlesky západu
+- dřevěné lávky přes potůčky; mimo lávku voda zpomalí hráče na 45 % a nepřítele na 72 %
+- při brodění se na hladině dělají kroužky; stromy, kameny i potůčky se generují kolem hráče
 - kamera 3. osoby s orbitou, zoomem a plynulým dojezdem
 - kamera se vyhýbá nepřátelům, aby nekončila uvnitř modelu
 - nepřátelé v blízkosti kamery prosvítají (nezakrývají výhled)
@@ -107,7 +111,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (24 modulů)
+## Struktura (26 modulů)
 
 ```
 ~/Documents/hra/
@@ -125,6 +129,8 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         │   ├── lights.js     # prostředí, slunce, rim
         │   ├── ground.js     # tráva/hlína, posouvání podlahy
         │   ├── environment.js# slunce, mraky, prach, horizont, kameny
+        │   ├── water.js      # potůčky, lávky, zpomalení ve vodě
+        │   ├── trees.js      # les kolem hráče (borovice, listnáče, podzim)
         │   ├── loader.js     # GLTF, animace, normalizeCharacter
         │   ├── input.js      # klávesy, myš, pointer lock
         │   ├── camera.js     # orbit kamera, kolize, otřes
@@ -155,7 +161,7 @@ waves, stav obrazovky). Moduly dostávají `g` parametrem — žádné cirkulár
 
 `http://localhost:5173/?debug` zpřístupní `window.__hra` (scéna, hráč, nepřátelé,
 animace, `attack()`, `setBlock()`, `setCam()`, `hurt()`, `killAll()`, `spawnArcher()`,
-`setWave(n)`, `store`) pro testování v konzoli nebo v Playwrightu. Bez `?debug`
+`setWave(n)`, `store`, `env` s vodou a lesem) pro testování v konzoli nebo v Playwrightu. Bez `?debug`
 nejsou žádné globální hacky.
 
 ## Co zatím chybí (fáze 4)

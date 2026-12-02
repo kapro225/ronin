@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { inStream } from './water.js'
 
 // Atmosféra západu slunce: sluneční kotouč, teplé mraky, prach ve vzduchu
 // a roztroušené kameny. Všechno se drží kolem hráče, aby krajina nekončila.
@@ -52,6 +53,7 @@ export function createEnvironment(scene) {
       }
 
       updateDust(dust, p, dt)
+      updateRocks(rocks, p)
     },
   }
 }
@@ -211,8 +213,12 @@ function dotTexture() {
 }
 
 // ---------------------------------------------------------------- kameny
+// Kameny leží v buňkách světa, takže se po cestě doplňují stejně jako les.
+const ROCK_CELL = 52
+const ROCK_RADIUS = 195
+
 function makeRocks() {
-  const count = 140
+  const capacity = 240
   const geometry = new THREE.DodecahedronGeometry(1, 0)
   const material = new THREE.MeshStandardMaterial({
     color: 0x6d6154,
@@ -220,35 +226,65 @@ function makeRocks() {
     metalness: 0,
     flatShading: true,
   })
-  const rocks = new THREE.InstancedMesh(geometry, material, count)
-
-  const dummy = new THREE.Object3D()
-  let s = 4242
-  const rnd = () => {
-    s = (s * 1664525 + 1013904223) >>> 0
-    return s / 4294967296
-  }
-
-  for (let i = 0; i < count; i++) {
-    const angle = rnd() * Math.PI * 2
-    const radius = 14 + rnd() * 200
-    const scale = 0.16 + rnd() * 0.55
-
-    dummy.position.set(
-      Math.cos(angle) * radius,
-      scale * 0.3,
-      Math.sin(angle) * radius
-    )
-    dummy.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI)
-    dummy.scale.set(scale, scale * 0.62, scale)
-    dummy.updateMatrix()
-    rocks.setMatrixAt(i, dummy.matrix)
-  }
-
+  const rocks = new THREE.InstancedMesh(geometry, material, capacity)
   rocks.castShadow = true
   rocks.receiveShadow = true
-  rocks.instanceMatrix.needsUpdate = true
+  rocks.frustumCulled = false
+  rocks.userData.lastX = Infinity
+  rocks.userData.lastZ = Infinity
+  rebuildRocks(rocks)
   return rocks
+}
+
+function updateRocks(rocks, p) {
+  if (Math.hypot(p.x - rocks.userData.lastX, p.z - rocks.userData.lastZ) < 24) return
+  rebuildRocks(rocks, p.x, p.z)
+}
+
+function rebuildRocks(rocks, px = 0, pz = 0) {
+  rocks.userData.lastX = px
+  rocks.userData.lastZ = pz
+
+  const dummy = new THREE.Object3D()
+  const minX = Math.floor((px - ROCK_RADIUS) / ROCK_CELL)
+  const maxX = Math.ceil((px + ROCK_RADIUS) / ROCK_CELL)
+  const minZ = Math.floor((pz - ROCK_RADIUS) / ROCK_CELL)
+  const maxZ = Math.ceil((pz + ROCK_RADIUS) / ROCK_CELL)
+  let n = 0
+
+  for (let cx = minX; cx <= maxX; cx++) {
+    for (let cz = minZ; cz <= maxZ; cz++) {
+      const cxw = (cx + 0.5) * ROCK_CELL
+      const czw = (cz + 0.5) * ROCK_CELL
+      if (Math.hypot(cxw - px, czw - pz) > ROCK_RADIUS) continue
+
+      const rnd = cellRandom(cx, cz)
+      for (let i = 0; i < 3 && n < rocks.instanceMatrix.count; i++) {
+        const x = (cx + 0.1 + rnd() * 0.8) * ROCK_CELL
+        const z = (cz + 0.1 + rnd() * 0.8) * ROCK_CELL
+        if (inStream(x, z, 1.2)) continue
+        const scale = 0.14 + rnd() * 0.5
+        dummy.position.set(x, scale * 0.28, z)
+        dummy.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI)
+        dummy.scale.set(scale, scale * 0.62, scale)
+        dummy.updateMatrix()
+        rocks.setMatrixAt(n++, dummy.matrix)
+      }
+    }
+  }
+
+  rocks.count = n
+  rocks.instanceMatrix.needsUpdate = true
+}
+
+function cellRandom(cx, cz) {
+  let h = Math.imul(cx, 1274126177) ^ Math.imul(cz, 374761393)
+  h = Math.imul(h ^ (h >>> 15), 668265263)
+  h = (h ^ (h >>> 13)) >>> 0
+  return () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+    return h / 4294967296
+  }
 }
 
 // ---------------------------------------------------------------- horizont

@@ -358,6 +358,8 @@ export function updatePlayer(g, dt) {
     targetSpeed = running ? RUN_SPEED : WALK_SPEED
     if (p.attacking) targetSpeed *= 0.2
     if (p.drawing || p.zooming) targetSpeed *= BOW.moveScale
+    // potůček zpomaluje; po lávce se přechází normálně
+    if (g.water) targetSpeed *= g.water.speedScaleAt(p.group.position.x, p.group.position.z)
   }
 
   p.velocity = THREE.MathUtils.damp(p.velocity, targetSpeed, 12, dt)

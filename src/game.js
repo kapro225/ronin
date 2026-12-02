@@ -4,6 +4,8 @@ import { createRenderer } from './core/renderer.js'
 import { createLights, followPlayer } from './core/lights.js'
 import { createGround, followGround } from './core/ground.js'
 import { createEnvironment } from './core/environment.js'
+import { createWater } from './core/water.js'
+import { createTrees } from './core/trees.js'
 import { createLoader, loadClips } from './core/loader.js'
 import { createInput, lockPointer } from './core/input.js'
 import { createCameraRig } from './core/camera.js'
@@ -41,6 +43,8 @@ export async function bootGame() {
   const { sun } = createLights(renderer, scene)
   const ground = createGround(renderer, scene)
   const env = createEnvironment(scene)
+  const water = createWater(scene)
+  const trees = createTrees(scene)
   initFx(scene)
 
   const g = {
@@ -50,6 +54,8 @@ export async function bootGame() {
     sun,
     ground,
     env,
+    water,
+    trees,
     loader: createLoader(),
     enemies: [],
     waves: createWaves(),
@@ -258,7 +264,12 @@ function toMenu(g) {
 function update(g, dt) {
   updatePlayer(g, dt)
 
-  for (const e of g.enemies) e.update(g, dt)
+  for (const e of g.enemies) {
+    // voda zpomalí i nepřítele, ale jen mírně, aby AI nezlenivěla
+    const scale = g.water.enemyScaleAt(e.root.position.x, e.root.position.z)
+    e.waterScale = scale
+    e.update(g, dt * scale)
+  }
   updateWaves(g, dt)
   updateArrows(g, dt)
   updateAmmo(g, dt)
@@ -269,6 +280,8 @@ function update(g, dt) {
   followPlayer(g.sun, g.player.group)
   followGround(g.ground, g.player.group.position)
   g.env.update(g, dt)
+  g.water.update(g, dt)
+  g.trees.update(g)
 }
 
 function frame(g, dt) {
@@ -285,6 +298,8 @@ function frame(g, dt) {
     g.cam.update(dt)
     updateSparks(dt)
     g.env.update(g, dt)
+    g.water.update(g, dt)
+    g.trees.update(g)
   }
 
   g.renderer.render(g.scene, g.camera)
@@ -318,6 +333,8 @@ function debugApi(g) {
         clouds: g.env.clouds,
         dust: g.env.dust,
         rocks: g.env.rocks,
+        water: g.water,
+        trees: g.trees,
       }
     },
     player: g.player.group,
