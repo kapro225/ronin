@@ -16,7 +16,7 @@ const CLOUD_OFFSETS = [
   new THREE.Vector3(-230, 66, 30),
 ]
 
-export function createEnvironment(scene) {
+export function createEnvironment(scene, structures) {
   const sunSprite = makeSun()
   scene.add(sunSprite)
 
@@ -33,7 +33,7 @@ export function createEnvironment(scene) {
   const horizon = makeHorizon()
   scene.add(horizon)
 
-  const rocks = makeRocks()
+  const rocks = makeRocks(structures)
   scene.add(rocks)
 
   return {
@@ -53,7 +53,7 @@ export function createEnvironment(scene) {
       }
 
       updateDust(dust, p, dt)
-      updateRocks(rocks, p)
+      updateRocks(rocks, p, structures)
     },
   }
 }
@@ -217,7 +217,7 @@ function dotTexture() {
 const ROCK_CELL = 52
 const ROCK_RADIUS = 195
 
-function makeRocks() {
+function makeRocks(structures) {
   const capacity = 240
   const geometry = new THREE.DodecahedronGeometry(1, 0)
   const material = new THREE.MeshStandardMaterial({
@@ -232,16 +232,16 @@ function makeRocks() {
   rocks.frustumCulled = false
   rocks.userData.lastX = Infinity
   rocks.userData.lastZ = Infinity
-  rebuildRocks(rocks)
+  rebuildRocks(rocks, 0, 0, structures)
   return rocks
 }
 
-function updateRocks(rocks, p) {
+function updateRocks(rocks, p, structures) {
   if (Math.hypot(p.x - rocks.userData.lastX, p.z - rocks.userData.lastZ) < 24) return
-  rebuildRocks(rocks, p.x, p.z)
+  rebuildRocks(rocks, p.x, p.z, structures)
 }
 
-function rebuildRocks(rocks, px = 0, pz = 0) {
+function rebuildRocks(rocks, px = 0, pz = 0, structures) {
   rocks.userData.lastX = px
   rocks.userData.lastZ = pz
 
@@ -263,6 +263,7 @@ function rebuildRocks(rocks, px = 0, pz = 0) {
         const x = (cx + 0.1 + rnd() * 0.8) * ROCK_CELL
         const z = (cz + 0.1 + rnd() * 0.8) * ROCK_CELL
         if (inStream(x, z, 1.2)) continue
+        if (structures && structures.blocked(x, z, 1.6)) continue
         const scale = 0.14 + rnd() * 0.5
         dummy.position.set(x, scale * 0.28, z)
         dummy.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI)

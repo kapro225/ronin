@@ -44,11 +44,19 @@ export async function spawnEnemy(g, i, { count = 2, hpScale = 1, typeIndex = i %
   const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5
   const radius = 7.5 + Math.random() * 2.5
   const anchor = g.player.group.position
-  root.position.set(
-    anchor.x + Math.cos(angle) * radius,
-    0,
-    anchor.z + Math.sin(angle) * radius
-  )
+  let px = anchor.x + Math.cos(angle) * radius
+  let pz = anchor.z + Math.sin(angle) * radius
+
+  // spawn nesmí skončit ve stromě nebo ve zdi
+  for (let attempt = 1; attempt < 10; attempt++) {
+    if (!g.isFree || g.isFree(px, pz, ENEMY.radius + 0.15)) break
+    const a = angle + attempt * 1.3
+    const r = radius + attempt * 0.8
+    px = anchor.x + Math.cos(a) * r
+    pz = anchor.z + Math.sin(a) * r
+  }
+
+  root.position.set(px, 0, pz)
   g.scene.add(root)
 
   const enemy = new Enemy(g, root, m, i, typeIndex)

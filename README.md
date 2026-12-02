@@ -46,11 +46,16 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - podlaha se posouvá s hráčem a textura zůstává ukotvená ve světě, takže krajina nekončí
 - roztroušené kameny jako orientační body (bez kolizí)
 - les kolem hráče: borovice, zelené listnáče a podzimní stromy v teplých barvách
+- kmeny stromů jsou pevné: hráč i nepřátelé se o ně zastaví a kloužou po nich
+- vesnice u spawnu: čtyři hrázděné domy se sedlovými střechami, komíny a teplými okny
+- kamenná věž s cimbuřím a praporem, dál po světě řídké věže a rozvaliny
+- domy, věže a zdi mají collidery; dovnitř se nechodí, dveře jsou jen vizuální
+- šípy se o kmeny a stavby zastaví a zapíchnou se do nich
 - potůčky s meandry, tmavým dnem a průhlednou hladinou s odlesky západu
 - dřevěné lávky přes potůčky; mimo lávku voda zpomalí hráče na 45 % a nepřítele na 72 %
 - při brodění se na hladině dělají kroužky; stromy, kameny i potůčky se generují kolem hráče
 - kamera 3. osoby s orbitou, zoomem a plynulým dojezdem
-- kamera se vyhýbá nepřátelům, aby nekončila uvnitř modelu
+- kamera se vyhýbá nepřátelům, domům, věžím i kmenům, aby nekončila uvnitř modelu
 - nepřátelé v blízkosti kamery prosvítají (nezakrývají výhled)
 
 **Boj**
@@ -111,7 +116,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (26 modulů)
+## Struktura (28 modulů)
 
 ```
 ~/Documents/hra/
@@ -131,6 +136,8 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         │   ├── environment.js# slunce, mraky, prach, horizont, kameny
         │   ├── water.js      # potůčky, lávky, zpomalení ve vodě
         │   ├── trees.js      # les kolem hráče (borovice, listnáče, podzim)
+        │   ├── structures.js # vesnice, věže, rozvaliny, kolizní půdorysy
+        │   ├── collision.js  # kruhy a obdélníky, průsečíky, volné místo
         │   ├── loader.js     # GLTF, animace, normalizeCharacter
         │   ├── input.js      # klávesy, myš, pointer lock
         │   ├── camera.js     # orbit kamera, kolize, otřes
@@ -161,7 +168,8 @@ waves, stav obrazovky). Moduly dostávají `g` parametrem — žádné cirkulár
 
 `http://localhost:5173/?debug` zpřístupní `window.__hra` (scéna, hráč, nepřátelé,
 animace, `attack()`, `setBlock()`, `setCam()`, `hurt()`, `killAll()`, `spawnArcher()`,
-`setWave(n)`, `store`, `env` s vodou a lesem) pro testování v konzoli nebo v Playwrightu. Bez `?debug`
+`setWave(n)`, `store`, `resolveSolids()`, `isFree()`, `worldHit()`, `env` s vodou, lesem a stavbami)
+pro testování v konzoli nebo v Playwrightu. Bez `?debug`
 nejsou žádné globální hacky.
 
 ## Co zatím chybí (fáze 4)

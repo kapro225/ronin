@@ -137,6 +137,21 @@ export function updateArrows(g, dt) {
       continue
     }
 
+    // šíp se zastaví o kmen, dům nebo věž
+    const t = g.worldHitT ? g.worldHitT(prev, a.mesh.position, 0.08) : 1
+    if (t < 1) {
+      const dir = a.vel.clone().normalize()
+      a.mesh.position.copy(prev).lerp(a.mesh.position, t).addScaledVector(dir, -0.06)
+      sfx.arrowStick()
+      g.stuckArrows.push({ mesh: a.mesh, life: BOW.stickTime })
+      if (g.stuckArrows.length > MAX_STUCK) {
+        const old = g.stuckArrows.shift()
+        g.scene.remove(old.mesh)
+      }
+      remove(alive, i)
+      continue
+    }
+
     if (a.mesh.position.y <= 0.03 || a.life <= 0) {
       // zapíchnutý šíp zůstane v zemi
       if (a.mesh.position.y <= 0.03) {

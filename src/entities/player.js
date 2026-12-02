@@ -395,6 +395,9 @@ export function updatePlayer(g, dt) {
     )
   }
 
+  // stromy a stavby jsou pevné; po překážce se klouže
+  if (g.resolveSolids) g.resolveSolids(p.group.position, PLAYER.radius)
+
   // zásah včas
   if (p.attacking && !p.attackHitDone && p.attackAction) {
     const dur = p.attackAction.getClip().duration
@@ -507,7 +510,10 @@ export function updateHpUI(g) {
 // Uvedení hráče do výchozího stavu. `toStart` přesune i na počátek arény.
 export function resetPlayer(g, { toStart = false } = {}) {
   const p = g.player
-  if (toStart) p.group.position.set(0, 0, 0)
+  if (toStart) {
+    p.group.position.set(0, 0, 0)
+    if (g.resolveSolids) g.resolveSolids(p.group.position, PLAYER.radius)
+  }
   p.hp = PLAYER.maxHp
   p.dead = false
   p.invuln = toStart ? 1.5 : 0

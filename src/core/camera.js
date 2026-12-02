@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CAMERA } from '../config.js'
 import { shake } from '../systems/fx.js'
+import { segmentHit } from './collision.js'
 
 // Kamera 3. osoby: orbita myší, zoom kolečkem, vyhýbání se nepřátelům,
 // otřes při zásahu a prosvítání nepřátel stojících mezi kamerou a hráčem.
@@ -94,6 +95,23 @@ function updateCamera(g, rig, dt) {
       const closest = rig.target.clone().addScaledVector(dir, t)
       if (closest.distanceTo(c) < 0.62) best = Math.max(2.2, t - 0.35)
     }
+
+    // kamera se nesmí dostat do domu, věže nebo kmene
+    if (g.structures) {
+      const hx = rig.target.x + dir.x * len
+      const hz = rig.target.z + dir.z * len
+      const walls = segmentHit(
+        rig.target.x, rig.target.z, hx, hz, 0.32,
+        g.structures.colliders, rig.target.y
+      )
+      const trunks = segmentHit(
+        rig.target.x, rig.target.z, hx, hz, 0.22,
+        g.trees.colliders, rig.target.y
+      )
+      const t = Math.min(walls, trunks)
+      if (t < 1) best = Math.max(1.4, Math.min(best, t * len - 0.25))
+    }
+
     rig.desired.copy(rig.target).addScaledVector(dir, best)
   }
 

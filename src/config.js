@@ -25,6 +25,7 @@ export const MODELS = {
 export const PLAYER = {
   model: MODELS.player,
   height: 1.8,
+  radius: 0.36,
   maxHp: 100,
   damage: 34,
   range: 2.9,
@@ -34,6 +35,7 @@ export const PLAYER = {
 export const ENEMY = {
   models: ['/modely/Characters/gltf/Rogue.glb', '/modely/Characters/gltf/Barbarian.glb'],
   height: 1.8,
+  radius: 0.42,
   maxHp: 100,
 }
 

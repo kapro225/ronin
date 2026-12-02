@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { inStream } from './water.js'
+import { isFree } from './collision.js'
 
 // Les kolem hráče: buňky ve světě, které se doplňují, jak hráč běží.
 // Zelené listnáče, borovice a podzimní stromy dodají krajině barvu.
@@ -16,7 +17,7 @@ const GREEN = ['#3d6b2f', '#4f7d36', '#33582a', '#5d8a41', '#456f2c'].map((c) =>
 const AUTUMN = ['#d07a2c', '#c4502d', '#e3a63a', '#b8422a', '#d98d3b', '#e0b34a'].map((c) => new THREE.Color(c))
 const PINE = ['#2b4a2c', '#31532f', '#274228', '#365c34'].map((c) => new THREE.Color(c))
 
-export function createTrees(scene) {
+export function createTrees(scene, structures) {
   const trunkMat = new THREE.MeshStandardMaterial({
     color: 0x4a3524,
     roughness: 1,
@@ -72,6 +73,8 @@ export function createTrees(scene) {
     pine: 0,
     green: 0,
     autumn: 0,
+    structures,
+    colliders: [],
   }
 
   state.update = (g) => {
@@ -79,6 +82,8 @@ export function createTrees(scene) {
     if (Math.hypot(p.x - state.lastX, p.z - state.lastZ) < 12) return
     rebuild(state, p.x, p.z)
   }
+
+  state.blocked = (x, z, margin = 0) => !isFree(x, z, margin, state.colliders)
 
   state.debug = () => ({
     count: state.count,
@@ -88,6 +93,7 @@ export function createTrees(scene) {
     cells: state.cells.size,
     sample: state.sample ?? [0, 0],
     positions: state.positions ?? [],
+    colliders: state.colliders.length,
   })
 
   rebuild(state, 0, 0)
@@ -110,7 +116,7 @@ function rebuild(state, px, pz) {
       const cxw = (cx + 0.5) * CELL
       const czw = (cz + 0.5) * CELL
       if (Math.hypot(cxw - px, czw - pz) > RADIUS + CELL) continue
-      state.cells.set(key, makeCell(cx, cz))
+      state.cells.set(key, makeCell(cx, cz, state.structures))
     }
   }
 
@@ -127,7 +133,7 @@ function rebuild(state, px, pz) {
   fillInstances(state, px, pz)
 }
 
-function makeCell(cx, cz) {
+function makeCell(cx, cz, structures) {
   const rnd = cellRandom(cx, cz)
   const roll = rnd()
   const n = roll < 0.42 ? 0 : roll < 0.82 ? 1 : 2
@@ -136,8 +142,9 @@ function makeCell(cx, cz) {
   for (let i = 0; i < n; i++) {
     const x = (cx + 0.08 + rnd() * 0.84) * CELL
     const z = (cz + 0.08 + rnd() * 0.84) * CELL
-    // v korytě a na březích potůčku stromy nerostou
+    // v korytě, na březích a ve stavbách stromy nerostou
     if (inStream(x, z, 4)) continue
+    if (structures && structures.blocked(x, z, 2.2)) continue
 
     const t = rnd()
     const type = t < 0.36 ? 'pine' : t < 0.68 ? 'green' : 'autumn'
@@ -176,6 +183,7 @@ function fillInstances(state, px, pz) {
   let nearest = null
   let nearestD = Infinity
   const positions = []
+  const colliders = []
 
   const setTrunk = (x, z, th, thickness, rot, lean) => {
     dummy.position.set(x, th / 2, z)
@@ -190,6 +198,13 @@ function fillInstances(state, px, pz) {
       const s = t.scale
       if (trunk >= MAX_TRUNKS) continue
       setTrunk(t.x, t.z, 2.4 * s, 0.95 * s, t.rot, t.lean)
+      colliders.push({
+        kind: 'circle',
+        x: t.x,
+        z: t.z,
+        r: Math.max(0.2, 0.28 * s),
+        height: 2.4 * s,
+      })
 
       if (t.type === 'pine') {
         const base = 1.55 * s
@@ -264,4 +279,5 @@ function fillInstances(state, px, pz) {
   state.autumn = countAutumn
   state.positions = positions
   state.sample = nearest ?? [0, 0]
+  state.colliders = colliders
 }

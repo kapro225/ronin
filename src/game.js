@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import { DEBUG, MODELS, PLAYER, SETTINGS } from './config.js'
+import { DEBUG, ENEMY, MODELS, PLAYER, SETTINGS } from './config.js'
 import { createRenderer } from './core/renderer.js'
 import { createLights, followPlayer } from './core/lights.js'
 import { createGround, followGround } from './core/ground.js'
 import { createEnvironment } from './core/environment.js'
 import { createWater } from './core/water.js'
 import { createTrees } from './core/trees.js'
+import { createStructures } from './core/structures.js'
+import { isFree, resolveCircle, segmentHit } from './core/collision.js'
 import { createLoader, loadClips } from './core/loader.js'
 import { createInput, lockPointer } from './core/input.js'
 import { createCameraRig } from './core/camera.js'
@@ -42,9 +44,11 @@ export async function bootGame() {
   const { renderer, scene, camera } = createRenderer()
   const { sun } = createLights(renderer, scene)
   const ground = createGround(renderer, scene)
-  const env = createEnvironment(scene)
+  const structures = createStructures(scene)
+  const env = createEnvironment(scene, structures)
   const water = createWater(scene)
-  const trees = createTrees(scene)
+  const trees = createTrees(scene, structures)
+  structures.trees = trees
   initFx(scene)
 
   const g = {
@@ -56,6 +60,7 @@ export async function bootGame() {
     env,
     water,
     trees,
+    structures,
     loader: createLoader(),
     enemies: [],
     waves: createWaves(),
@@ -72,6 +77,24 @@ export async function bootGame() {
 
   g.player = createPlayer(g)
   g.hurtPlayer = (n) => damagePlayer(g, n)
+
+  // společná kolize pro hráče, nepřátele, šípy a kameru
+  g.resolveSolids = (pos, radius) => {
+    const a = resolveCircle(pos, radius, g.structures.colliders)
+    const b = resolveCircle(pos, radius, g.trees.colliders)
+    return a || b
+  }
+  g.isFree = (x, z, radius) =>
+    isFree(x, z, radius, g.structures.colliders) &&
+    isFree(x, z, radius, g.trees.colliders)
+  g.worldHitT = (from, to, radius) => {
+    const y = Math.min(from.y, to.y)
+    const a = segmentHit(from.x, from.z, to.x, to.z, radius, g.structures.colliders, y)
+    const b = segmentHit(from.x, from.z, to.x, to.z, radius, g.trees.colliders, y)
+    return Math.min(a, b)
+  }
+  g.worldHit = (from, to, radius) => g.worldHitT(from, to, radius) < 1
+
   g.cam = createCameraRig(g)
 
   try {
@@ -261,6 +284,32 @@ function toMenu(g) {
 }
 
 // ---------------------------------------------------------------- smyčka
+const ENEMY_RADIUS = ENEMY.radius
+
+function pushEnemyOut(g, e, dt) {
+  if (e.dead) {
+    e.blockedTime = 0
+    return
+  }
+  const hit = g.resolveSolids(e.root.position, ENEMY_RADIUS)
+  if (!hit) {
+    e.blockedTime = 0
+    return
+  }
+  e.blockedTime = (e.blockedTime ?? 0) + dt
+  if (e.blockedTime < 0.35) return
+
+  // zaseknutý za zdí: obcházet po tečně k hráči
+  const p = g.player.group.position
+  const dx = p.x - e.root.position.x
+  const dz = p.z - e.root.position.z
+  const len = Math.hypot(dx, dz) || 1
+  const side = e.index % 2 ? 1 : -1
+  e.root.position.x += (-dz / len) * side * 1.7 * dt
+  e.root.position.z += (dx / len) * side * 1.7 * dt
+  g.resolveSolids(e.root.position, ENEMY_RADIUS)
+}
+
 function update(g, dt) {
   updatePlayer(g, dt)
 
@@ -269,6 +318,7 @@ function update(g, dt) {
     const scale = g.water.enemyScaleAt(e.root.position.x, e.root.position.z)
     e.waterScale = scale
     e.update(g, dt * scale)
+    pushEnemyOut(g, e, dt)
   }
   updateWaves(g, dt)
   updateArrows(g, dt)
@@ -279,6 +329,7 @@ function update(g, dt) {
   g.cam.updateEnemyFade(dt)
   followPlayer(g.sun, g.player.group)
   followGround(g.ground, g.player.group.position)
+  g.structures.update(g, dt)
   g.env.update(g, dt)
   g.water.update(g, dt)
   g.trees.update(g)
@@ -297,6 +348,7 @@ function frame(g, dt) {
     if (g.player.mixer) g.player.mixer.update(dt)
     g.cam.update(dt)
     updateSparks(dt)
+    g.structures.update(g, dt)
     g.env.update(g, dt)
     g.water.update(g, dt)
     g.trees.update(g)
@@ -335,6 +387,11 @@ function debugApi(g) {
         rocks: g.env.rocks,
         water: g.water,
         trees: g.trees,
+        structures: g.structures,
+        colliders: {
+          trees: g.trees.colliders,
+          structures: g.structures.colliders,
+        },
       }
     },
     player: g.player.group,
@@ -369,6 +426,10 @@ function debugApi(g) {
       await spawnWave(g)
       return g.enemies.length
     },
+    resolveSolids: (pos, radius) => g.resolveSolids(pos, radius),
+    isFree: (x, z, radius) => g.isFree(x, z, radius),
+    worldHit: (from, to, radius) => g.worldHit(from, to, radius),
+    worldHitT: (from, to, radius) => g.worldHitT(from, to, radius),
     get weapon() {
       return g.player.weapon
     },
