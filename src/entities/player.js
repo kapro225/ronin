@@ -109,7 +109,7 @@ export function attachSword(root, template) {
 
 export function attachBow(root, template) {
   if (!template) return null
-  const slot = findNode(root, 'handslot.r', 'hand.r')
+  const slot = findNode(root, 'handslot.l', 'hand.l')
   if (!slot) return null
   const bow = template.clone(true)
   bow.scale.setScalar(0.62)

@@ -423,13 +423,15 @@ const _bowHand = new THREE.Quaternion()
 const _bowFwd = new THREE.Vector3()
 const _bowRight = new THREE.Vector3()
 const BOW_UP = new THREE.Vector3(0, 1, 0)
+// mírné vytočení luku kolem jeho délky, aby byl z čelního pohledu čitelný
+const BOW_CANT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.8)
 
 function poseBow(e) {
   if (!e.bow) return
   _bowFwd.set(Math.sin(e.facing), 0, Math.cos(e.facing))
   _bowRight.set(_bowFwd.z, 0, -_bowFwd.x)
   _bowBasis.makeBasis(_bowFwd, _bowRight, BOW_UP)
-  _bowTarget.setFromRotationMatrix(_bowBasis)
+  _bowTarget.setFromRotationMatrix(_bowBasis).multiply(BOW_CANT)
   e.bow.hand.updateWorldMatrix(true, false)
   e.bow.hand.getWorldQuaternion(_bowHand)
   e.bow.holder.quaternion.copy(_bowHand.invert().multiply(_bowTarget))

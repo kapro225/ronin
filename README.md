@@ -33,10 +33,12 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 
 **Herní shell (React)**
 - titulní obrazovka s kartou režimu „Přežití" a tlačítkem Hrát
-- pauza na `Esc`: Pokračovat / Restart / Zpět do menu
+- pauza na `Esc`: Pokračovat / Restart / Nastavení / Zpět do menu
 - smrt: pád postavy, pak panel „Zemřel jsi" s Zkusit znovu / Zpět do menu (bez auto-respawnu)
 - HUD (zdraví, vlna, zabití, skóre, nápověda) se zobrazuje jen při hraní
 - konec kola ukáže skóre, vlnu, počet zabití a rekord (ukládá se do localStorage)
+- panel **Nastavení** jde otevřít z menu i z pauzy: hlasitost 0–100, citlivost myši 0,2–3×, tlačítka Výchozí a Hotovo, `Esc` panel zavře
+- nastavení se ukládá do `localStorage: ronin.settings` a aplikuje se okamžitě
 
 **Pohyb a kamera**
 - rovná aréna 400 × 400 m s gridem, mlha, gradientová obloha, stíny
@@ -45,9 +47,10 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - nepřátelé v blízkosti kamery prosvítají (nezakrývají výhled)
 
 **Boj**
-- dva typy nepřátel s odlišnými statistikami:
+- tři typy nepřátel s odlišnými statistikami:
   - **Rogue** — rychlý, krouží, často zvedá kryt (45 %), menší poškození
   - **Barbarian** — pomalý, tluče tvrději (16), kryt jen výjimečně
+  - **Archer** — drží odstup 7–14 m, na blízko couvá a nikdy neútočí melee
 - nepřátelé krouží kolem hráče, útočí z dosahu, po útoku couvnou a znovu hledají příležitost
 - reagují na začátek hráčova útoku: s určitou šancí zvednou kryt (`Melee_Blocking`), krytý zásah projde jen z 35 %
 - zásah = kužel před postavou (dosažení 2,9 m, úhel ~72°), vyhodnocený v momentě švihu
@@ -55,8 +58,16 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - při 0 HP zahraje `Death_A`, zapadne do země a zmizí
 - hráč má 100 HP, blok sníží poškození na 15 %, smrt → nabídka menu
 
+**Střelec**
+- natahuje luk 0,9 s (`Ranged_Bow_Draw` → `Ranged_Bow_Aiming_Idle`), pak vypustí šíp (`Ranged_Bow_Release`)
+- mezi výstřely ~2,2 s, dostřel 22 m; v pásmu 7–14 m krouží, pod 7 m couvá, nad 14 m se přibližuje
+- nepřátelský šíp: 14 poškození, letí 22 m/s s balistickou korekcí na hrudník, dá se uhnout i zablokovat (blok na 15 %)
+- šíp se po dopadu zapíchne do země a po 18 s zmizí
+
 **Vlny a skóre**
 - první vlna = 2 nepřátelé, každá další vlna přidá jednoho (max 5) a +10 % HP (max 2×)
+- od 3. vlny je mezi nepřáteli jeden střelec, od 6. vlny dva (nahrazují poslední sloty)
+- za vyčištěnou vlnu hráč dostane +10 HP (max 100) a kraje obrazovky zezelenají
 - zabití = 100 bodů, vyčištěná vlna = 200 bodů
 - mezi vlnami 2,5 s pauza, noví nepřátelé se rozmisťují do kruhu kolem hráče
 - rekord se ukládá při smrti (`localStorage: ronin.best`) a ukazuje se v menu i na konci kola
@@ -93,7 +104,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (22 modulů)
+## Struktura (23 modulů)
 
 ```
 ~/Documents/hra/
@@ -121,8 +132,9 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         │   ├── enemy.js      # class Enemy + AI
         │   └── waves.js      # spawn, úklid, nové vlny
         ├── systems/
-        │   ├── audio.js      # WebAudio synth
-        │   ├── fx.js         # jiskry, otřes, vignette
+        │   ├── audio.js      # WebAudio synth, hlasitost, mute
+        │   ├── fx.js         # jiskry, otřes, vignette, zelený záblesk
+        │   ├── settings.js   # načtení/uložení nastavení (localStorage)
         │   └── combat.js     # zásah mečem (kužel)
         └── ui/
             ├── App.jsx       # HUD, loader, menu, pauza, smrt
@@ -138,12 +150,12 @@ waves, stav obrazovky). Moduly dostávají `g` parametrem — žádné cirkulár
 ## Debug režim
 
 `http://localhost:5173/?debug` zpřístupní `window.__hra` (scéna, hráč, nepřátelé,
-animace, `attack()`, `setBlock()`, `setCam()`, `hurt()`, `killAll()`, `store`) pro
-testování v konzoli nebo v Playwrightu. Bez `?debug` nejsou žádné globální hacky.
+animace, `attack()`, `setBlock()`, `setCam()`, `hurt()`, `killAll()`, `spawnArcher()`,
+`setWave(n)`, `store`) pro testování v konzoli nebo v Playwrightu. Bez `?debug`
+nejsou žádné globální hacky.
 
 ## Co zatím chybí (fáze 4)
 
-- nastavení (hlasitost, citlivost)
-- další typy nepřátel (střelec, boss)
+- boss jako další typ nepřítele
 - animace nohou při natahování luku (stačí maska kostí)
 - zvuky pro různé typy útoků a dopadů
