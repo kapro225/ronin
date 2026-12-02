@@ -7,14 +7,14 @@ export function createRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMappingExposure = 1.14
   document.body.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
   scene.background = skyTexture()
-  scene.fog = new THREE.Fog(0x141c28, 30, 150)
+  scene.fog = new THREE.Fog(0xd98a5a, 42, 180)
 
   const camera = new THREE.PerspectiveCamera(
     CAMERA.fov,
@@ -32,16 +32,19 @@ export function createRenderer() {
   return { renderer, scene, camera }
 }
 
-// Svislý gradient jako pozadí — žádná textura k načítání.
+// Svislý gradient západu slunce jako pozadí — žádná textura k načítání.
 function skyTexture() {
   const c = document.createElement('canvas')
   c.width = 2
   c.height = 256
   const g = c.getContext('2d')
   const grd = g.createLinearGradient(0, 0, 0, 256)
-  grd.addColorStop(0, '#07090d')
-  grd.addColorStop(0.62, '#101722')
-  grd.addColorStop(1, '#1d2836')
+  grd.addColorStop(0, '#0b0817')
+  grd.addColorStop(0.5, '#2a1535')
+  grd.addColorStop(0.72, '#6b2b3f')
+  grd.addColorStop(0.86, '#c25a3f')
+  grd.addColorStop(0.96, '#e98d50')
+  grd.addColorStop(1, '#d98a5a')
   g.fillStyle = grd
   g.fillRect(0, 0, 2, 256)
   const tex = new THREE.CanvasTexture(c)

@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { DEBUG, MODELS, PLAYER, SETTINGS } from './config.js'
 import { createRenderer } from './core/renderer.js'
 import { createLights, followPlayer } from './core/lights.js'
-import { createGround } from './core/ground.js'
+import { createGround, followGround } from './core/ground.js'
+import { createEnvironment } from './core/environment.js'
 import { createLoader, loadClips } from './core/loader.js'
 import { createInput, lockPointer } from './core/input.js'
 import { createCameraRig } from './core/camera.js'
@@ -38,7 +39,8 @@ export async function bootGame() {
 
   const { renderer, scene, camera } = createRenderer()
   const { sun } = createLights(renderer, scene)
-  createGround(renderer, scene)
+  const ground = createGround(renderer, scene)
+  const env = createEnvironment(scene)
   initFx(scene)
 
   const g = {
@@ -46,6 +48,8 @@ export async function bootGame() {
     scene,
     camera,
     sun,
+    ground,
+    env,
     loader: createLoader(),
     enemies: [],
     waves: createWaves(),
@@ -263,6 +267,8 @@ function update(g, dt) {
   g.cam.update(dt)
   g.cam.updateEnemyFade(dt)
   followPlayer(g.sun, g.player.group)
+  followGround(g.ground, g.player.group.position)
+  g.env.update(g, dt)
 }
 
 function frame(g, dt) {
@@ -278,6 +284,7 @@ function frame(g, dt) {
     if (g.player.mixer) g.player.mixer.update(dt)
     g.cam.update(dt)
     updateSparks(dt)
+    g.env.update(g, dt)
   }
 
   g.renderer.render(g.scene, g.camera)
@@ -301,6 +308,18 @@ function frame(g, dt) {
 function debugApi(g) {
   return {
     scene: g.scene,
+    get env() {
+      return {
+        renderer: g.renderer,
+        fog: g.scene.fog,
+        ground: g.ground,
+        sun: g.sun,
+        sunSprite: g.env.sunSprite,
+        clouds: g.env.clouds,
+        dust: g.env.dust,
+        rocks: g.env.rocks,
+      }
+    },
     player: g.player.group,
     camera: g.camera,
     actions: g.player.actions,

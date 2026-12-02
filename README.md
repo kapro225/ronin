@@ -32,7 +32,7 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 ## Co je hotové
 
 **Herní shell (React)**
-- titulní obrazovka s kartou režimu „Přežití" a tlačítkem Hrát
+- titulní obrazovka s kartou režimu „Přežití" a tlačítkem Hrát, podklad tvoří západ slunce
 - pauza na `Esc`: Pokračovat / Restart / Nastavení / Zpět do menu
 - smrt: pád postavy, pak panel „Zemřel jsi" s Zkusit znovu / Zpět do menu (bez auto-respawnu)
 - HUD (zdraví, vlna, zabití, skóre, nápověda) se zobrazuje jen při hraní
@@ -41,7 +41,10 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - nastavení se ukládá do `localStorage: ronin.settings` a aplikuje se okamžitě
 
 **Pohyb a kamera**
-- rovná aréna 400 × 400 m s gridem, mlha, gradientová obloha, stíny
+- rovná aréna s dlaždicovou texturou trávy a hlíny, západ slunce, teplá mlha a dlouhé stíny
+- sluneční kotouč, vrstvené siluety kopců na horizontu, mraky a prach ve vzduchu
+- podlaha se posouvá s hráčem a textura zůstává ukotvená ve světě, takže krajina nekončí
+- roztroušené kameny jako orientační body (bez kolizí)
 - kamera 3. osoby s orbitou, zoomem a plynulým dojezdem
 - kamera se vyhýbá nepřátelům, aby nekončila uvnitř modelu
 - nepřátelé v blízkosti kamery prosvítají (nezakrývají výhled)
@@ -104,7 +107,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (23 modulů)
+## Struktura (24 modulů)
 
 ```
 ~/Documents/hra/
@@ -120,7 +123,8 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         ├── core/
         │   ├── renderer.js   # WebGL, scéna, obloha, mlha, resize
         │   ├── lights.js     # prostředí, slunce, rim
-        │   ├── ground.js     # grid podlaha
+        │   ├── ground.js     # tráva/hlína, posouvání podlahy
+        │   ├── environment.js# slunce, mraky, prach, horizont, kameny
         │   ├── loader.js     # GLTF, animace, normalizeCharacter
         │   ├── input.js      # klávesy, myš, pointer lock
         │   ├── camera.js     # orbit kamera, kolize, otřes
