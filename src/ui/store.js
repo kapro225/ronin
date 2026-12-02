@@ -16,6 +16,11 @@ let state = {
   mouseHint: '',
   aiming: false,
   arrows: null, // { have, max } — jen když je v ruce luk
+  wave: 1,
+  kills: 0,
+  score: 0,
+  best: 0,
+  newRecord: false,
 }
 
 const subs = new Set()

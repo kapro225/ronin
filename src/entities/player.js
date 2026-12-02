@@ -134,6 +134,7 @@ export function startAttack(g) {
   const p = g.player
   if (p.weapon !== 'sword') return
   if (p.blocking || !p.actions.size || p.dead) return
+  p.attackId = (p.attackId || 0) + 1
   if (p.attacking) {
     p.comboQueued = true
     return

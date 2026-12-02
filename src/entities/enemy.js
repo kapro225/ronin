@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { ENEMY, ENEMY_ATTACKS } from '../config.js'
+import { ENEMY, ENEMY_ATTACKS, ENEMY_TYPES } from '../config.js'
 import { sfx } from '../systems/audio.js'
 import { emitSparks } from '../systems/fx.js'
 import { attachSword, damagePlayer } from './player.js'
@@ -7,6 +7,7 @@ import { attachSword, damagePlayer } from './player.js'
 // Jeden nepřítel: model, health bar, AI (přiblížení, útok, stagger, smrt).
 export class Enemy {
   constructor(g, root, model, index) {
+    this.g = g
     this.root = root
     this.model = model
     this.index = index
@@ -16,14 +17,23 @@ export class Enemy {
       this.actions.set(name, this.mixer.clipAction(clip))
     }
 
+    this.stats = ENEMY_TYPES[index % ENEMY_TYPES.length]
     this.hp = ENEMY.maxHp
     this.maxHp = ENEMY.maxHp
     this.dead = false
     this.attacking = false
     this.attackAction = null
     this.hitDone = false
-    this.cooldown = 2.4 + Math.random() * 0.8
+    this.cooldown = 1.6 + Math.random() * 1.2
     this.hitLock = 0
+    // chování
+    this.blocking = false
+    this.blockTimer = 0
+    this.blockCooldown = 1 + Math.random() * 1.5
+    this.seenAttack = 0
+    this.recover = 0
+    this.circleDir = Math.random() < 0.5 ? -1 : 1
+    this.circleTimer = 1.5 + Math.random() * 2
     this.facing = 0
     this.flash = 0
     this.deadTimer = 0
@@ -52,7 +62,8 @@ export class Enemy {
       if (e.action === this.attackAction) {
         this.attacking = false
         this.attackAction = null
-        this.cooldown = ENEMY.cooldown + Math.random() * 0.6
+        this.cooldown = this.stats.cooldown + Math.random() * 0.5
+        this.recover = this.stats.recover + Math.random() * 0.25
       }
     })
 
@@ -84,16 +95,29 @@ export class Enemy {
     this.model.rotation.y = this.facing
   }
 
-  startAttack() {
+  startAttack(g) {
     this.attacking = true
     this.hitDone = false
     this.cooldown = 99
     const name = ENEMY_ATTACKS[Math.floor(Math.random() * ENEMY_ATTACKS.length)]
     this.attackAction = this.play(name, 0.1, { once: true, timeScale: 1.05, restart: true })
+    if (g) playEnemySwing(g, this.root.position)
   }
 
   takeDamage(amount, dir, point) {
     if (this.dead) return
+
+    // krytý zásah: část poškození projde, ale nepřítel se nezachvěje
+    const blocked = this.blocking
+    if (blocked) {
+      amount *= 0.35
+      this.blocking = false
+      this.blockTimer = 0
+      this.blockCooldown = 1.2 + Math.random() * 1.2
+      this.play('Melee_Block_Hit', 0.05, { once: true, restart: true })
+      sfx.block()
+    }
+
     this.hp -= amount
     this.flash = 1
     drawHealthBar(this.bar, Math.max(0, this.hp / this.maxHp))
@@ -103,9 +127,15 @@ export class Enemy {
       return
     }
 
+    if (blocked) {
+      this.root.position.addScaledVector(dir, 0.12)
+      return
+    }
+
     // přerušení útoku a stagger
     this.attacking = false
     this.attackAction = null
+    this.recover = 0
     this.cooldown = 0.9
     this.hitLock = 0.4
     this.play('Hit_A', 0.05, { once: true, restart: true })
@@ -114,6 +144,11 @@ export class Enemy {
 
   die() {
     this.dead = true
+    if (this.g && this.g.run) {
+      this.g.run.kills++
+      this.g.run.score += 100
+      this.g.syncRunUI()
+    }
     this.attacking = false
     this.attackAction = null
     this.deadTimer = 2.4
@@ -145,6 +180,7 @@ export class Enemy {
     }
 
     if (this.cooldown > 0) this.cooldown -= dt
+    if (this.blockCooldown > 0) this.blockCooldown -= dt
 
     const toTarget = new THREE.Vector3().subVectors(target.position, this.root.position)
     toTarget.y = 0
@@ -157,12 +193,50 @@ export class Enemy {
       return
     }
 
+    // hráč je mrtvý — jen postůj a dívej se
+    if (g.player.dead) {
+      this.play('Idle_A', 0.25)
+      this.faceTowards(dir, dt, 5)
+      this.mixer.update(dt)
+      return
+    }
+
+    // držený blok
+    if (this.blocking) {
+      this.blockTimer -= dt
+      this.faceTowards(dir, dt, 8)
+      if (this.blockTimer <= 0) {
+        this.blocking = false
+        this.blockCooldown = 1.6 + Math.random() * 2.2
+        this.play('Idle_A', 0.22)
+      }
+      this.mixer.update(dt)
+      return
+    }
+
+    // reakce na začátek hráčova útoku: šance zvednout kryt
+    if (!this.attacking && g.player.attacking && this.seenAttack !== g.player.attackId) {
+      this.seenAttack = g.player.attackId
+      if (dist < 3.8 && this.blockCooldown <= 0 && Math.random() < this.stats.blockChance) {
+        this.blocking = true
+        this.blockTimer = 0.45 + Math.random() * 0.3
+        this.play('Melee_Blocking', 0.12)
+        this.mixer.update(dt)
+        return
+      }
+    }
+
     if (this.attacking) {
       this.faceTowards(dir, dt, 4)
       const a = this.attackAction
-      if (!this.hitDone && a && a.time > a.getClip().duration * 0.42) {
+      const dur = a ? a.getClip().duration : 1
+      // výpad během nápřahu, aby útok opravdu doletěl
+      if (a && a.time < dur * 0.42 && dist > 1.7) {
+        this.root.position.addScaledVector(dir, 1.8 * dt)
+      }
+      if (!this.hitDone && a && a.time > dur * 0.42) {
         this.hitDone = true
-        if (dist < ENEMY.range && !g.player.dead) damagePlayer(g, ENEMY.damage)
+        if (dist < this.stats.range + 0.15) damagePlayer(g, this.stats.damage)
       }
       this.mixer.update(dt)
       return
@@ -178,16 +252,47 @@ export class Enemy {
       }
     }
 
-    if (dist > 2.3) {
-      const run = dist > 5
-      this.play(run ? 'Running_A' : 'Walking_A', 0.22)
-      const speed = run ? ENEMY.speedRun : ENEMY.speedWalk
-      this.root.position.addScaledVector(dir, speed * dt)
+    // ústup po útoku
+    if (this.recover > 0) {
+      this.recover = Math.max(0, this.recover - dt)
+      this.play('Walking_Backwards', 0.22)
+      this.root.position.addScaledVector(dir, -this.stats.speedWalk * 0.7 * dt)
+      this.faceTowards(dir, dt, 6)
+      this.mixer.update(dt)
+      return
+    }
+
+    // občas změnit směr kroužení
+    this.circleTimer -= dt
+    if (this.circleTimer <= 0) {
+      this.circleDir *= -1
+      this.circleTimer = 2 + Math.random() * 3
+    }
+    const strafe = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(this.circleDir)
+
+    if (dist > 6) {
+      // daleko: rovně a rychle
+      this.play('Running_A', 0.22)
+      this.root.position.addScaledVector(dir, this.stats.speedRun * dt)
       this.faceTowards(dir, dt, 8)
+    } else if (dist > 3.4) {
+      // přibližování v oblouku
+      this.play(dist > 5 ? 'Running_A' : 'Walking_A', 0.22)
+      this.root.position.addScaledVector(dir, this.stats.speedWalk * dt)
+      this.root.position.addScaledVector(strafe, this.stats.speedWalk * 0.45 * dt)
+      this.faceTowards(dir, dt, 7)
+    } else if (dist > 2.2) {
+      // kroužení na dostřel a čekání na příležitost
+      this.play('Walking_A', 0.22)
+      this.root.position.addScaledVector(strafe, this.stats.speedWalk * 0.75 * dt)
+      this.root.position.addScaledVector(dir, (dist - 2.65) * 1.6 * dt)
+      this.faceTowards(dir, dt, 9)
+      if (this.cooldown <= 0 && dist < this.stats.range + 0.45) this.startAttack(g)
     } else {
       this.play('Idle_A', 0.25)
       this.faceTowards(dir, dt, 10)
-      if (this.cooldown <= 0 && !g.player.dead) this.startAttack()
+      if (this.cooldown <= 0) this.startAttack(g)
+      else this.root.position.addScaledVector(dir, -0.8 * dt)
     }
 
     this.mixer.update(dt)
@@ -223,4 +328,18 @@ function drawHealthBar(sprite, ratio) {
   ctx.roundRect(2, 2, Math.max(0, 124 * ratio), 12, 6)
   ctx.fill()
   tex.needsUpdate = true
+}
+
+// Švih nepřítele se stereem podle toho, kde stojí vůči kameře.
+function playEnemySwing(g, pos) {
+  const cam = g.camera
+  const dx = pos.x - cam.position.x
+  const dz = pos.z - cam.position.z
+  const len = Math.hypot(dx, dz) || 1
+  const rx = cam.matrixWorld.elements[0]
+  const rz = cam.matrixWorld.elements[2]
+  const pan = THREE.MathUtils.clamp(((dx * rx + dz * rz) / len) * 0.85, -1, 1)
+  const d = Math.hypot(dx, dz, pos.y - cam.position.y)
+  const vol = THREE.MathUtils.clamp(0.55 - d / 70, 0.1, 0.5)
+  sfx.enemySwing(pan, vol)
 }

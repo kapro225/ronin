@@ -49,6 +49,8 @@ export async function bootGame() {
     enemies: [],
     waves: createWaves(),
     state: 'menu',
+    run: { wave: 1, kills: 0, score: 0 },
+    best: 0,
     hitstop: 0,
     projectiles: [],
     stuckArrows: [],
@@ -60,10 +62,22 @@ export async function bootGame() {
   g.player = createPlayer(g)
   g.cam = createCameraRig(g)
 
+  try {
+    g.best = Number(localStorage.getItem('ronin.best') || 0) || 0
+  } catch {
+    g.best = 0
+  }
+
+  g.syncRunUI = () =>
+    store.set({ wave: g.run.wave, kills: g.run.kills, score: g.run.score })
+
   g.setScreen = (kind) => {
+    if (kind === 'dying') commitScore(g)
     g.state = kind
     store.set({ screen: kind })
   }
+
+  store.set({ best: g.best, wave: 1, kills: 0, score: 0 })
 
   g.commands = {
     start: () => startRun(g),
@@ -137,7 +151,11 @@ function startRun(g) {
   audio() // klik na Hrát odemkne zvuk (politika prohlížeče)
   resetRun(g)
   g.setScreen('playing')
-  spawnWave(g)
+  g.waves.spawning = true
+  spawnWave(g).finally(() => {
+    g.waves.spawning = false
+    g.waves.timer = 2.5
+  })
   lockPointer(g.renderer.domElement)
   sfx.ui()
 }
@@ -147,9 +165,25 @@ function resetRun(g) {
   resetPlayer(g, { toStart: true })
   g.hitstop = 0
   shake.value = 0
+  g.run = { wave: 1, kills: 0, score: 0 }
   clearArrows(g)
   g.cam.reset()
-  store.set({ hurt: false, status: '' })
+  g.syncRunUI()
+  store.set({ hurt: false, status: '', newRecord: false })
+}
+
+// Rekord se ukládá při smrti; hra ho ukáže na konci kola i v menu.
+function commitScore(g) {
+  if (g.run.score <= 0) return
+  if (g.run.score > g.best) {
+    g.best = g.run.score
+    try {
+      localStorage.setItem('ronin.best', String(g.best))
+    } catch {
+      // privátní režim — rekord prostě zůstane jen v paměti
+    }
+    store.set({ best: g.best, newRecord: true })
+  }
 }
 
 function pauseGame(g) {
@@ -241,6 +275,16 @@ function debugApi(g) {
     },
     get state() {
       return g.state
+    },
+    get run() {
+      return g.run
+    },
+    get best() {
+      return g.best
+    },
+    nextWave: () => {
+      g.run.wave++
+      spawnWave(g)
     },
     get weapon() {
       return g.player.weapon

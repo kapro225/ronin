@@ -48,8 +48,10 @@ function Loader({ visible, progress, hint }) {
   )
 }
 
-function Shell({ screen }) {
+function Shell({ screen, run }) {
   const cfg = SCREENS[screen]
+  const dead = screen === 'dead'
+  const best = run.best || 0
   return (
     <div id="shell" className={cfg ? 'show' : ''}>
       <div className="panel">
@@ -58,6 +60,22 @@ function Shell({ screen }) {
           {cfg ? cfg.title : ''}
         </h1>
         <p className="sub">{cfg ? cfg.sub : ''}</p>
+
+        {dead ? (
+          <div className="result">
+            <div className="result-score">
+              <span>Skóre</span>
+              <b>{run.score}</b>
+            </div>
+            <div className="result-meta">
+              <span>Vlna {run.wave}</span>
+              <span>{run.kills} zabití</span>
+            </div>
+            <div className={'result-best' + (run.newRecord ? ' record' : '')}>
+              {run.newRecord ? 'nový rekord!' : `rekord ${best}`}
+            </div>
+          </div>
+        ) : null}
 
         <button
           id="sh-mode"
@@ -83,13 +101,16 @@ function Shell({ screen }) {
             ))}
         </div>
 
-        <div className="foot">{cfg ? cfg.foot : ''}</div>
+        <div className="foot">
+          {cfg ? cfg.foot : ''}
+          {screen === 'menu' && best > 0 ? ` · rekord ${best}` : ''}
+        </div>
       </div>
     </div>
   )
 }
 
-function Hud({ hp, maxHp, status, visible, arrows, aiming }) {
+function Hud({ hp, maxHp, status, visible, arrows, aiming, run }) {
   const ratio = Math.max(0, hp) / maxHp
   return (
     <>
@@ -100,6 +121,21 @@ function Hud({ hp, maxHp, status, visible, arrows, aiming }) {
         </div>
         <div id="hpbar" className={ratio < 0.35 ? 'low' : ''}>
           <i style={{ width: `${ratio * 100}%` }} />
+        </div>
+      </div>
+
+      <div id="runstats" className={visible ? 'show' : ''}>
+        <div>
+          <span>Vlna</span>
+          <b>{run.wave}</b>
+        </div>
+        <div>
+          <span>Zabití</span>
+          <b>{run.kills}</b>
+        </div>
+        <div>
+          <span>Skóre</span>
+          <b>{run.score}</b>
         </div>
       </div>
 
@@ -177,7 +213,7 @@ export function App() {
   return (
     <>
       <Loader visible={s.screen === 'loading'} progress={s.loading} hint={s.loadHint} />
-      <Shell screen={s.screen} />
+      <Shell screen={s.screen} run={s} />
       <Hud
         hp={s.hp}
         maxHp={s.maxHp}
@@ -185,6 +221,7 @@ export function App() {
         visible={hudOn}
         arrows={s.arrows}
         aiming={s.aiming}
+        run={s}
       />
       <div id="vignette" style={{ opacity: s.hurt ? 1 : 0 }} />
       <div id="mute">{s.muted ? 'zvuk vypnutý (M)' : ''}</div>

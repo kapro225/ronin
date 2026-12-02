@@ -35,12 +35,13 @@ export const ENEMY = {
   models: ['/modely/Characters/gltf/Rogue.glb', '/modely/Characters/gltf/Barbarian.glb'],
   height: 1.8,
   maxHp: 100,
-  damage: 12,
-  range: 2.7,
-  speedWalk: 2.3,
-  speedRun: 4.4,
-  cooldown: 1.6,
 }
+
+// Dva typy soupeřů: lišák je rychlý a uhýbá/blokuje, barbar je pomalý a tluče.
+export const ENEMY_TYPES = [
+  { speedWalk: 2.7, speedRun: 5.0, damage: 10, range: 2.6, cooldown: 1.2, recover: 0.45, blockChance: 0.45 },
+  { speedWalk: 2.0, speedRun: 4.2, damage: 16, range: 2.9, cooldown: 1.85, recover: 0.2, blockChance: 0.12 },
+]
 
 export const WALK_SPEED = 2.4
 export const RUN_SPEED = 6.2
@@ -79,8 +80,6 @@ export const ENEMY_ATTACKS = [
   'Melee_1H_Attack_Stab',
   'Melee_1H_Attack_Slice_Diagonal',
 ]
-
-export const SPAWNS = [new THREE.Vector3(5.5, 0, 5.5), new THREE.Vector3(-6, 0, 3.5)]
 
 export const CAMERA = {
   fov: 50,

@@ -1,14 +1,23 @@
 import * as THREE from 'three'
-import { ENEMY, SPAWNS } from '../config.js'
+import { ENEMY } from '../config.js'
 import { normalizeCharacter } from '../core/loader.js'
 import { Enemy } from './enemy.js'
 
 // Vlny nepřátel: spawn, úklid a doplnění, když je aréna prázdná.
+// Každá vlna je početnější a nepřátelé mají víc HP.
 export function createWaves() {
-  return { timer: 2.5, spawning: false }
+  return { timer: 2.5, spawning: false, spawned: false, cleared: false }
 }
 
-export async function spawnEnemy(g, i) {
+export function waveCount(wave) {
+  return Math.min(5, 2 + Math.floor((wave - 1) / 2))
+}
+
+export function waveHpScale(wave) {
+  return Math.min(2, 1 + (wave - 1) * 0.1)
+}
+
+export async function spawnEnemy(g, i, { count = 2, hpScale = 1 } = {}) {
   const file = ENEMY.models[i % ENEMY.models.length]
   const gltf = await g.loader.loadAsync(file)
   const root = new THREE.Group()
@@ -16,14 +25,24 @@ export async function spawnEnemy(g, i) {
   normalizeCharacter(m, ENEMY.height)
   root.add(m)
 
-  const spawn = SPAWNS[i % SPAWNS.length]
-  root.position.copy(spawn)
-  root.position.x += (Math.random() - 0.5) * 2
-  root.position.z += (Math.random() - 0.5) * 2
+  // Rozmístění do kruhu kolem hráče, aby se nové vlny nehromadily na jednom místě.
+  const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5
+  const radius = 7.5 + Math.random() * 2.5
+  const anchor = g.player.group.position
+  root.position.set(
+    anchor.x + Math.cos(angle) * radius,
+    0,
+    anchor.z + Math.sin(angle) * radius
+  )
   g.scene.add(root)
 
   const enemy = new Enemy(g, root, m, i)
-  enemy.facing = Math.atan2(-root.position.x, -root.position.z)
+  enemy.maxHp = Math.round(ENEMY.maxHp * hpScale)
+  enemy.hp = enemy.maxHp
+  enemy.facing = Math.atan2(
+    anchor.x - root.position.x,
+    anchor.z - root.position.z
+  )
   m.rotation.y = enemy.facing
   g.enemies.push(enemy)
   return enemy
@@ -31,7 +50,12 @@ export async function spawnEnemy(g, i) {
 
 export async function spawnWave(g) {
   g.enemies.length = 0
-  for (let i = 0; i < SPAWNS.length; i++) await spawnEnemy(g, i)
+  const count = waveCount(g.run.wave)
+  const hpScale = waveHpScale(g.run.wave)
+  for (let i = 0; i < count; i++) await spawnEnemy(g, i, { count, hpScale })
+  g.waves.spawned = true
+  g.waves.cleared = false
+  g.syncRunUI()
 }
 
 export function clearEnemies(g) {
@@ -41,6 +65,8 @@ export function clearEnemies(g) {
   }
   g.enemies.length = 0
   g.waves.spawning = false
+  g.waves.spawned = false
+  g.waves.cleared = false
   g.waves.timer = 2.5
 }
 
@@ -53,8 +79,20 @@ export function updateWaves(g, dt) {
     }
   }
 
+  const clean = g.enemies.length === 0
+
+  // bonus za vyčištěnou vlnu (jednou)
+  if (clean && g.waves.spawned && !g.waves.cleared) {
+    g.waves.cleared = true
+    if (!g.player.dead) {
+      g.run.score += 200
+      g.run.wave++
+      g.syncRunUI()
+    }
+  }
+
   // nová vlna, když je čisto
-  if (g.enemies.length === 0 && !g.player.dead) {
+  if (clean && !g.player.dead) {
     g.waves.timer -= dt
     if (g.waves.timer <= 0 && !g.waves.spawning) {
       g.waves.spawning = true

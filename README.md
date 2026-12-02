@@ -35,7 +35,8 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - titulní obrazovka s kartou režimu „Přežití" a tlačítkem Hrát
 - pauza na `Esc`: Pokračovat / Restart / Zpět do menu
 - smrt: pád postavy, pak panel „Zemřel jsi" s Zkusit znovu / Zpět do menu (bez auto-respawnu)
-- HUD (zdraví, nápověda, fps) se zobrazuje jen při hraní
+- HUD (zdraví, vlna, zabití, skóre, nápověda) se zobrazuje jen při hraní
+- konec kola ukáže skóre, vlnu, počet zabití a rekord (ukládá se do localStorage)
 
 **Pohyb a kamera**
 - rovná aréna 400 × 400 m s gridem, mlha, gradientová obloha, stíny
@@ -44,12 +45,21 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - nepřátelé v blízkosti kamery prosvítají (nezakrývají výhled)
 
 **Boj**
-- 2 nepřátelé (Rogue, Barbarian) s health barem nad hlavou
+- dva typy nepřátel s odlišnými statistikami:
+  - **Rogue** — rychlý, krouží, často zvedá kryt (45 %), menší poškození
+  - **Barbarian** — pomalý, tluče tvrději (16), kryt jen výjimečně
+- nepřátelé krouží kolem hráče, útočí z dosahu, po útoku couvnou a znovu hledají příležitost
+- reagují na začátek hráčova útoku: s určitou šancí zvednou kryt (`Melee_Blocking`), krytý zásah projde jen z 35 %
 - zásah = kužel před postavou (dosažení 2,9 m, úhel ~72°), vyhodnocený v momentě švihu
 - nepřítel po zásahu dostane knockback, přeruší útok a přehraje `Hit_A`
 - při 0 HP zahraje `Death_A`, zapadne do země a zmizí
 - hráč má 100 HP, blok sníží poškození na 15 %, smrt → nabídka menu
-- po vyčištění arény přijde nová dvojice
+
+**Vlny a skóre**
+- první vlna = 2 nepřátelé, každá další vlna přidá jednoho (max 5) a +10 % HP (max 2×)
+- zabití = 100 bodů, vyčištěná vlna = 200 bodů
+- mezi vlnami 2,5 s pauza, noví nepřátelé se rozmisťují do kruhu kolem hráče
+- rekord se ukládá při smrti (`localStorage: ronin.best`) a ukazuje se v menu i na konci kola
 
 **Luk a šípy**
 - přepínání meč / luk klávesami `1` `2`, přes `Q` i kolečkem; neaktivní zbraň visí na zádech
@@ -67,6 +77,7 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - jiskry v místě zásahu (částicový buffer)
 - záblesk nepřítele při zásahu
 - procedurální zvuky přes WebAudio: švih, zásah, zranění, blok, smrt, kroky, natažení a výstřel z luku, zásah šípu (nic se nestahuje)
+- nepřítelův švih je slyšet se stereo panoramou podle polohy vůči kameře
 - master gain + kompresor, klávesa `M` na ztlumení
 - červený vignette při zranění, overlay při smrti
 
@@ -77,12 +88,12 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Asset | Zdroj | Licence |
 |---|---|---|
 | Knight, Rogue, Barbarian | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) | CC0 |
-| 58 animací (boj, pohyb, smrt) | [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations) | CC0 |
+| 77 animací (boj, pohyb, smrt, luk) | [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations) | CC0 |
 | Meč hráče (dvouruční) | KayKit Adventurers | CC0 |
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (20 modulů)
+## Struktura (22 modulů)
 
 ```
 ~/Documents/hra/
@@ -132,7 +143,7 @@ testování v konzoli nebo v Playwrightu. Bez `?debug` nejsou žádné globáln�
 
 ## Co zatím chybí (fáze 4)
 
-- pořádná AI (obcházení, blokování, ústup, agresivita)
-- vlny s obtížností, skóre, rekordy
 - nastavení (hlasitost, citlivost)
-- různé typy nepřátel s odlišnými statistikami
+- další typy nepřátel (střelec, boss)
+- animace nohou při natahování luku (stačí maska kostí)
+- zvuky pro různé typy útoků a dopadů

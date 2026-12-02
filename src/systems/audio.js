@@ -108,6 +108,30 @@ export const sfx = {
     src.start()
     src.stop(t + 0.13)
   },
+  // Nepřítelův švih — těžší, se stereo panoramou podle polohy.
+  enemySwing(pan = 0, vol = 0.4) {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.3)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 0.9
+    bp.frequency.setValueAtTime(1500, t)
+    bp.frequency.exponentialRampToValueAtTime(240, t + 0.28)
+    src.connect(bp)
+    let out = bp
+    if (ctx.createStereoPanner) {
+      const pn = ctx.createStereoPanner()
+      pn.pan.value = Math.max(-1, Math.min(1, pan))
+      bp.connect(pn)
+      out = pn
+    }
+    env(ctx, out, vol, 0.012, 0.26)
+    src.start(t)
+    src.stop(t + 0.32)
+  },
   hurt() {
     const ctx = sfxReady()
     if (!ctx) return

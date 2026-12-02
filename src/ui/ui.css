@@ -235,8 +235,8 @@ kbd {
 
 #status {
   position: fixed;
-  top: 14px;
-  right: 16px;
+  top: 86px;
+  right: 24px;
   font-size: 11px;
   color: rgba(232, 237, 244, .3);
   letter-spacing: .08em;
@@ -360,3 +360,87 @@ kbd {
   transition: width .25s ease;
 }
 #loader .hint { font-size: 11px; color: rgba(232, 237, 244, .35); }
+/* ---------- průběh kola ---------- */
+#runstats {
+  position: fixed;
+  top: 22px;
+  right: 24px;
+  display: flex;
+  gap: 22px;
+  text-align: right;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+#runstats.show { opacity: 1; }
+#runstats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#runstats span {
+  font-size: 9.5px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+#runstats b {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+#runstats > div:last-child b { color: #e8c76a; }
+
+/* ---------- výsledek kola ---------- */
+.result {
+  margin-top: 26px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .04);
+  text-align: center;
+}
+.result-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+.result-score span {
+  font-size: 10px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.result-score b {
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e8c76a;
+}
+.result-meta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.result-best {
+  margin-top: 10px;
+  font-size: 10.5px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: rgba(232, 237, 244, .45);
+}
+.result-best.record {
+  color: #e8c76a;
+  animation: recordPulse 1.4s ease-in-out infinite;
+}
+@keyframes recordPulse {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
