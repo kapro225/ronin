@@ -1,0 +1,175 @@
+import { store } from '../ui/store.js'
+
+// Procedurální zvuky přes WebAudio — žádné zvukové soubory.
+// Master bus: gain -> kompresor -> výstup. Zvuk se odemyká prvním klikem/klávesou.
+
+let actx = null
+let master = null
+let muted = false
+const MASTER_GAIN = 0.9
+
+export function audio() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return null
+    actx = new AC()
+
+    master = actx.createGain()
+    master.gain.value = muted ? 0.0001 : MASTER_GAIN
+    const comp = actx.createDynamicsCompressor()
+    comp.threshold.value = -16
+    comp.knee.value = 24
+    comp.ratio.value = 3.5
+    comp.attack.value = 0.003
+    comp.release.value = 0.22
+    master.connect(comp).connect(actx.destination)
+  }
+  if (actx.state === 'suspended') actx.resume()
+  return actx
+}
+
+// Když je ztlumeno, zvuk se vůbec nepočítá.
+function sfxReady() {
+  return muted ? null : audio()
+}
+
+export function setMuted(on) {
+  muted = on
+  if (master && actx) {
+    master.gain.cancelScheduledValues(actx.currentTime)
+    master.gain.setTargetAtTime(on ? 0.0001 : MASTER_GAIN, actx.currentTime, 0.02)
+  }
+  store.set({ muted: on })
+}
+
+export function isMuted() {
+  return muted
+}
+
+export function audioState() {
+  return { state: actx ? actx.state : 'none', muted, gain: master ? master.gain.value : null }
+}
+
+function noiseBuffer(ctx, dur) {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len)
+  return buf
+}
+
+function env(ctx, node, gain, attack, decay) {
+  const g = ctx.createGain()
+  const t = ctx.currentTime
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + attack)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay)
+  node.connect(g).connect(master)
+  return { g, t }
+}
+
+export const sfx = {
+  swing() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.22)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 1.1
+    const t = ctx.currentTime
+    bp.frequency.setValueAtTime(2400, t)
+    bp.frequency.exponentialRampToValueAtTime(420, t + 0.2)
+    src.connect(bp)
+    env(ctx, bp, 0.5, 0.005, 0.2)
+    src.start()
+    src.stop(t + 0.24)
+  },
+  hit() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    // tupá rána
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(160, t)
+    osc.frequency.exponentialRampToValueAtTime(52, t + 0.13)
+    env(ctx, osc, 0.9, 0.004, 0.16)
+    osc.start(t)
+    osc.stop(t + 0.2)
+    // ostrý crack
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.12)
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 1200
+    src.connect(hp)
+    env(ctx, hp, 0.5, 0.002, 0.11)
+    src.start()
+    src.stop(t + 0.13)
+  },
+  hurt() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(220, t)
+    osc.frequency.exponentialRampToValueAtTime(90, t + 0.22)
+    env(ctx, osc, 0.6, 0.005, 0.24)
+    osc.start(t)
+    osc.stop(t + 0.26)
+  },
+  block() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(880, t)
+    osc.frequency.exponentialRampToValueAtTime(520, t + 0.1)
+    env(ctx, osc, 0.3, 0.002, 0.1)
+    osc.start(t)
+    osc.stop(t + 0.12)
+  },
+  death() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(300, t)
+    osc.frequency.exponentialRampToValueAtTime(55, t + 0.7)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 900
+    osc.connect(lp)
+    env(ctx, lp, 0.45, 0.01, 0.7)
+    osc.start(t)
+    osc.stop(t + 0.75)
+  },
+  ui() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(520, t)
+    osc.frequency.exponentialRampToValueAtTime(760, t + 0.06)
+    env(ctx, osc, 0.18, 0.004, 0.09)
+    osc.start(t)
+    osc.stop(t + 0.12)
+  },
+  step() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.07)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 300
+    src.connect(lp)
+    env(ctx, lp, 0.16, 0.004, 0.06)
+    src.start()
+  },
+}

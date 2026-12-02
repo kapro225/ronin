@@ -1,0 +1,251 @@
+import * as THREE from 'three'
+import { DEBUG, MODELS, PLAYER } from './config.js'
+import { createRenderer } from './core/renderer.js'
+import { createLights, followPlayer } from './core/lights.js'
+import { createGround } from './core/ground.js'
+import { createLoader, loadClips } from './core/loader.js'
+import { createInput, lockPointer } from './core/input.js'
+import { createCameraRig } from './core/camera.js'
+import { startLoop } from './core/loop.js'
+import {
+  bindMixerEvents,
+  createPlayer,
+  damagePlayer,
+  initPlayer,
+  jump,
+  playClip,
+  resetPlayer,
+  startAttack,
+  updatePlayer,
+} from './entities/player.js'
+import { clearEnemies, createWaves, spawnWave, updateWaves } from './entities/waves.js'
+import { audio, audioState, sfx } from './systems/audio.js'
+import { initFx, shake, updateSparks } from './systems/fx.js'
+import { bindActions } from './ui/bridge.js'
+import { store } from './ui/store.js'
+
+// Orchestrátor: drží sdílený stav `g`, staví scénu a řídí běh hry.
+// Obrazovky: menu -> playing <-> paused, playing -> dying -> dead.
+export async function bootGame() {
+  if (DEBUG) window.__THREE = THREE
+
+  const { renderer, scene, camera } = createRenderer()
+  const { sun } = createLights(renderer, scene)
+  createGround(renderer, scene)
+  initFx(scene)
+
+  const g = {
+    renderer,
+    scene,
+    camera,
+    sun,
+    loader: createLoader(),
+    enemies: [],
+    waves: createWaves(),
+    state: 'menu',
+    hitstop: 0,
+    statusTimer: 0,
+    frames: 0,
+    fps: 0,
+  }
+
+  g.player = createPlayer(g)
+  g.cam = createCameraRig(g)
+
+  g.setScreen = (kind) => {
+    g.state = kind
+    store.set({ screen: kind })
+  }
+
+  g.commands = {
+    start: () => startRun(g),
+    restart: () => startRun(g),
+    resume: () => resumeGame(g),
+    menu: () => toMenu(g),
+    pause: () => pauseGame(g),
+    attack: () => startAttack(g),
+    jump: () => jump(g),
+  }
+
+  g.input = createInput(g)
+
+  bindActions({
+    start: g.commands.start,
+    restart: g.commands.restart,
+    resume: g.commands.resume,
+    menu: g.commands.menu,
+  })
+
+  await build(g)
+
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === g.renderer.domElement
+    if (locked) store.set({ mouseHint: '' })
+    if (!locked && g.state === 'playing') pauseGame(g)
+  })
+
+  document.addEventListener('pointerlockerror', () => {
+    store.set({ mouseHint: 'klikni do plátna pro myš' })
+    setTimeout(() => store.set({ mouseHint: '' }), 3500)
+  })
+
+  startLoop((dt) => frame(g, dt))
+
+  return g
+}
+
+async function build(g) {
+  const [knight, clipsData, sword] = await Promise.all([
+    g.loader.loadAsync(PLAYER.model),
+    loadClips(g.loader),
+    g.loader.loadAsync(MODELS.enemySword),
+  ])
+
+  await initPlayer(g, knight, clipsData, sword.scene)
+  bindMixerEvents(g)
+
+  if (DEBUG) window.__hra = debugApi(g)
+
+  // hra začíná v menu, nepřátelé se spawnují až po kliknutí na Hrát
+  g.state = 'menu'
+  store.set({ screen: 'menu', loading: 100 })
+  console.log(`[hra] animací: ${g.player.actions.size}`)
+}
+
+// ---------------------------------------------------------------- obrazovky
+function startRun(g) {
+  audio() // klik na Hrát odemkne zvuk (politika prohlížeče)
+  resetRun(g)
+  g.setScreen('playing')
+  spawnWave(g)
+  lockPointer(g.renderer.domElement)
+  sfx.ui()
+}
+
+function resetRun(g) {
+  clearEnemies(g)
+  resetPlayer(g, { toStart: true })
+  g.hitstop = 0
+  shake.value = 0
+  g.cam.reset()
+  store.set({ hurt: false, status: '' })
+}
+
+function pauseGame(g) {
+  if (g.state !== 'playing') return
+  g.setScreen('paused')
+  g.input.mouse.left = false
+  g.input.mouse.right = false
+  g.input.keys.clear()
+  if (document.pointerLockElement) document.exitPointerLock()
+}
+
+function resumeGame(g) {
+  if (g.state !== 'paused') return
+  g.setScreen('playing')
+  lockPointer(g.renderer.domElement)
+}
+
+function toMenu(g) {
+  resetPlayer(g)
+  g.cam.reset()
+  clearEnemies(g)
+  store.set({ hurt: false, status: '' })
+  g.setScreen('menu')
+}
+
+// ---------------------------------------------------------------- smyčka
+function update(g, dt) {
+  updatePlayer(g, dt)
+
+  for (const e of g.enemies) e.update(g, dt)
+  updateWaves(g, dt)
+
+  updateSparks(dt)
+  g.cam.update(dt)
+  g.cam.updateEnemyFade(dt)
+  followPlayer(g.sun, g.player.group)
+}
+
+function frame(g, dt) {
+  if (g.state === 'playing' || g.state === 'dying') {
+    if (g.hitstop > 0) {
+      g.hitstop -= dt
+      dt *= 0.12
+    }
+    update(g, dt)
+  } else if (g.state === 'menu') {
+    // titulní obrazovka: kamera pomalu obíhá, postava dýchá
+    g.cam.yaw += dt * 0.055
+    if (g.player.mixer) g.player.mixer.update(dt)
+    g.cam.update(dt)
+    updateSparks(dt)
+  }
+
+  g.renderer.render(g.scene, g.camera)
+
+  if (g.state === 'playing') {
+    g.frames++
+    g.statusTimer += dt
+    if (g.statusTimer > 0.4) {
+      g.fps = Math.round(g.frames / g.statusTimer)
+      g.frames = 0
+      g.statusTimer = 0
+      const alive = g.enemies.filter((e) => !e.dead).length
+      store.set({
+        status: `${g.fps} fps · ${alive} ${alive === 1 ? 'nepřítel' : 'nepřátelé'}`,
+      })
+    }
+  }
+}
+
+// ---------------------------------------------------------------- debug
+function debugApi(g) {
+  return {
+    scene: g.scene,
+    player: g.player.group,
+    camera: g.camera,
+    actions: g.player.actions,
+    model: g.player.model,
+    mixer: g.player.mixer,
+    enemies: g.enemies,
+    get clip() {
+      return g.player.currentName
+    },
+    get hp() {
+      return g.player.hp
+    },
+    get state() {
+      return g.state
+    },
+    startRun: () => startRun(g),
+    pauseGame: () => pauseGame(g),
+    resumeGame: () => resumeGame(g),
+    toMenu: () => toMenu(g),
+    setCam(y, p, d) {
+      g.cam.yaw = y
+      g.cam.pitch = p
+      g.cam.distance = d
+    },
+    attack: () => startAttack(g),
+    setFacing: (f) => (g.player.facing = f),
+    faceEnemy: (i) => {
+      const e = g.enemies[i]
+      if (!e) return
+      g.player.facing = Math.atan2(
+        e.root.position.x - g.player.group.position.x,
+        e.root.position.z - g.player.group.position.z
+      )
+    },
+    play: (n) => playClip(g, n, 0.2),
+    setBlock: (on) => (g.input.mouse.right = on),
+    killAll: () =>
+      g.enemies.forEach((e) =>
+        e.takeDamage(999, new THREE.Vector3(0, 0, 1), e.root.position.clone())
+      ),
+    store,
+    hurt: (n) => damagePlayer(g, n),
+    sfx,
+    audioState,
+  }
+}
