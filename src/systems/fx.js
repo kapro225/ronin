@@ -82,3 +82,12 @@ export function flashVignette() {
   clearTimeout(vignetteTimer)
   vignetteTimer = setTimeout(() => store.set({ hurt: false }), 340)
 }
+
+// Zelené kraje při vyléčení po vlně.
+let healTimer = 0
+
+export function flashHeal() {
+  store.set({ heal: true })
+  clearTimeout(healTimer)
+  healTimer = setTimeout(() => store.set({ heal: false }), 900)
+}

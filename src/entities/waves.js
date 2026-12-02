@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { ENEMY } from '../config.js'
 import { normalizeCharacter } from '../core/loader.js'
 import { Enemy } from './enemy.js'
+import { healPlayer } from './player.js'
+import { flashHeal } from '../systems/fx.js'
 
 // Vlny nepřátel: spawn, úklid a doplnění, když je aréna prázdná.
 // Každá vlna je početnější a nepřátelé mají víc HP.
@@ -88,6 +90,8 @@ export function updateWaves(g, dt) {
       g.run.score += 200
       g.run.wave++
       g.syncRunUI()
+      // odměna za vlnu: +10 HP a zelený záblesk krajů
+      if (healPlayer(g, 10) > 0) flashHeal()
     }
   }
 

@@ -502,3 +502,14 @@ kbd {
 }
 .set-buttons .btn { flex: 1; }
 .settings-panel .foot { text-align: center; margin-top: 18px; }
+
+/* zelené kraje při vyléčení po vlně */
+#healvignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(64, 208, 120, .5) 100%);
+  transition: opacity .25s ease-out;
+  z-index: 4;
+}

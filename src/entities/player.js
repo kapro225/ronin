@@ -443,6 +443,17 @@ export function damagePlayer(g, amount) {
   if (p.hp <= 0) diePlayer(g)
 }
 
+// Léčení po vyčištěné vlně. Vrací skutečně přidané HP.
+export function healPlayer(g, amount) {
+  const p = g.player
+  if (p.dead) return 0
+  const before = p.hp
+  p.hp = Math.min(PLAYER.maxHp, p.hp + amount)
+  const gained = p.hp - before
+  if (gained > 0) updateHpUI(g)
+  return gained
+}
+
 export function diePlayer(g) {
   const p = g.player
   p.dead = true

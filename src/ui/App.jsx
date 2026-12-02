@@ -278,6 +278,7 @@ export function App() {
         run={s}
       />
       <div id="vignette" style={{ opacity: s.hurt ? 1 : 0 }} />
+      <div id="healvignette" style={{ opacity: s.heal ? 1 : 0 }} />
       <div id="mute">{s.muted ? 'zvuk vypnutý (M)' : ''}</div>
       {s.mouseHint ? <div id="mousehint">{s.mouseHint}</div> : null}
     </>
