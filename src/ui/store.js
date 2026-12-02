@@ -16,6 +16,10 @@ let state = {
   mouseHint: '',
   aiming: false,
   arrows: null, // { have, max } — jen když je v ruce luk
+  settingsOpen: false,
+  volume: 80,
+  sensitivity: 1,
+  heal: false,
   wave: 1,
   kills: 0,
   score: 0,

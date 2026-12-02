@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { DEBUG, MODELS, PLAYER } from './config.js'
+import { DEBUG, MODELS, PLAYER, SETTINGS } from './config.js'
 import { createRenderer } from './core/renderer.js'
 import { createLights, followPlayer } from './core/lights.js'
 import { createGround } from './core/ground.js'
@@ -25,8 +25,9 @@ import {
 } from './entities/player.js'
 import { clearArrows, updateArrows } from './entities/projectile.js'
 import { clearEnemies, createWaves, spawnWave, updateWaves } from './entities/waves.js'
-import { audio, audioState, sfx } from './systems/audio.js'
+import { audio, audioState, setVolume, sfx } from './systems/audio.js'
 import { initFx, shake, updateSparks } from './systems/fx.js'
+import { loadSettings, saveSettings } from './systems/settings.js'
 import { bindActions } from './ui/bridge.js'
 import { store } from './ui/store.js'
 
@@ -77,7 +78,17 @@ export async function bootGame() {
     store.set({ screen: kind })
   }
 
-  store.set({ best: g.best, wave: 1, kills: 0, score: 0 })
+  const saved = loadSettings()
+  setVolume(saved.volume)
+  g.cam.setSensitivity(saved.sensitivity)
+  store.set({
+    best: g.best,
+    wave: 1,
+    kills: 0,
+    score: 0,
+    volume: saved.volume,
+    sensitivity: saved.sensitivity,
+  })
 
   g.commands = {
     start: () => startRun(g),
@@ -91,6 +102,24 @@ export async function bootGame() {
     primaryUp: () => primaryUp(g),
     weapon: (kind) => switchWeapon(g, kind),
     cycleWeapon: () => cycleWeapon(g),
+    settings: () => store.set({ settingsOpen: true }),
+    closeSettings: () => store.set({ settingsOpen: false }),
+    setVolume: (v) => {
+      setVolume(v)
+      store.set({ volume: Math.round(Number(v)) || 0 })
+      persistSettings()
+    },
+    setSensitivity: (v) => {
+      g.cam.setSensitivity(v)
+      store.set({ sensitivity: Number(v) })
+      persistSettings()
+    },
+    resetSettings: () => {
+      setVolume(SETTINGS.volume)
+      g.cam.setSensitivity(SETTINGS.sensitivity)
+      store.set({ volume: SETTINGS.volume, sensitivity: SETTINGS.sensitivity })
+      persistSettings()
+    },
   }
 
   g.input = createInput(g)
@@ -100,6 +129,11 @@ export async function bootGame() {
     restart: g.commands.restart,
     resume: g.commands.resume,
     menu: g.commands.menu,
+    settings: g.commands.settings,
+    closeSettings: g.commands.closeSettings,
+    setVolume: g.commands.setVolume,
+    setSensitivity: g.commands.setSensitivity,
+    resetSettings: g.commands.resetSettings,
   })
 
   await build(g)
@@ -170,6 +204,11 @@ function resetRun(g) {
   g.cam.reset()
   g.syncRunUI()
   store.set({ hurt: false, status: '', newRecord: false })
+}
+
+function persistSettings() {
+  const s = store.get()
+  saveSettings({ volume: s.volume, sensitivity: s.sensitivity })
 }
 
 // Rekord se ukládá při smrti; hra ho ukáže na konci kola i v menu.

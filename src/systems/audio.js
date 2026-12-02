@@ -51,10 +51,7 @@ export function setMuted(on) {
 export function setVolume(v) {
   const n = Number(v)
   volume = Number.isFinite(n) ? Math.min(1, Math.max(0, n / 100)) : 0.8
-  if (master && actx) {
-    master.gain.cancelScheduledValues(actx.currentTime)
-    master.gain.setTargetAtTime(gainValue(), actx.currentTime, 0.02)
-  }
+  if (master) master.gain.value = gainValue()
 }
 
 export function getVolume() {

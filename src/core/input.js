@@ -1,4 +1,5 @@
 import { audio, isMuted, setMuted } from '../systems/audio.js'
+import { store } from '../ui/store.js'
 
 // Vstup: klávesy, myš, pointer lock, Esc/M a klik do plátna.
 // Hra sama sem předává příkazy přes g.commands, takže na sobě moduly nevisí.
@@ -11,7 +12,8 @@ export function createInput(g) {
     audio()
     if (e.code === 'KeyM' && !e.repeat) setMuted(!isMuted())
     if (e.code === 'Escape') {
-      if (g.state === 'paused') g.commands.resume()
+      if (store.get().settingsOpen) g.commands.closeSettings()
+      else if (g.state === 'paused') g.commands.resume()
       else if (g.state === 'playing') g.commands.pause()
     }
     if (e.code === 'Enter' && g.state === 'menu') g.commands.start()

@@ -6,6 +6,11 @@ export const actions = {
   restart: () => {},
   resume: () => {},
   menu: () => {},
+  settings: () => {},
+  closeSettings: () => {},
+  setVolume: () => {},
+  setSensitivity: () => {},
+  resetSettings: () => {},
 }
 
 export function bindActions(next) {

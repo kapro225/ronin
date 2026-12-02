@@ -8,7 +8,10 @@ const SCREENS = {
     title: 'RONIN',
     sub: 'souboj s mečem · vlny nepřátel',
     mode: true,
-    buttons: [{ label: 'Hrát', action: 'start', primary: true }],
+    buttons: [
+      { label: 'Hrát', action: 'start', primary: true },
+      { label: 'Nastavení', action: 'settings' },
+    ],
     foot: 'klikni a hraj · M zvuk',
   },
   paused: {
@@ -19,6 +22,7 @@ const SCREENS = {
     buttons: [
       { label: 'Pokračovat', action: 'resume', primary: true },
       { label: 'Restart', action: 'restart' },
+      { label: 'Nastavení', action: 'settings' },
       { label: 'Zpět do menu', action: 'menu' },
     ],
     foot: 'Esc pokračovat',
@@ -105,6 +109,55 @@ function Shell({ screen, run }) {
           {cfg ? cfg.foot : ''}
           {screen === 'menu' && best > 0 ? ` · rekord ${best}` : ''}
         </div>
+      </div>
+    </div>
+  )
+}
+
+function Settings({ open, volume, sensitivity }) {
+  return (
+    <div id="settings" className={open ? 'show' : ''}>
+      <div className="panel settings-panel">
+        <div className="eyebrow">nastavení</div>
+        <h2>Zvuk a kamera</h2>
+
+        <label className="set-row" htmlFor="set-volume">
+          <span>Hlasitost</span>
+          <input
+            id="set-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={volume}
+            onChange={(e) => actions.setVolume(Number(e.target.value))}
+          />
+          <b>{volume}%</b>
+        </label>
+
+        <label className="set-row" htmlFor="set-sens">
+          <span>Citlivost myši</span>
+          <input
+            id="set-sens"
+            type="range"
+            min="0.2"
+            max="3"
+            step="0.1"
+            value={sensitivity}
+            onChange={(e) => actions.setSensitivity(Number(e.target.value))}
+          />
+          <b>{Number(sensitivity).toFixed(1)}×</b>
+        </label>
+
+        <div className="set-buttons">
+          <button type="button" className="btn" onClick={() => actions.resetSettings()}>
+            Výchozí
+          </button>
+          <button type="button" className="btn primary" onClick={() => actions.closeSettings()}>
+            Hotovo
+          </button>
+        </div>
+        <div className="foot">Esc zavře · M ztlumí zvuk</div>
       </div>
     </div>
   )
@@ -214,6 +267,7 @@ export function App() {
     <>
       <Loader visible={s.screen === 'loading'} progress={s.loading} hint={s.loadHint} />
       <Shell screen={s.screen} run={s} />
+      <Settings open={s.settingsOpen} volume={s.volume} sensitivity={s.sensitivity} />
       <Hud
         hp={s.hp}
         maxHp={s.maxHp}
