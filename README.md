@@ -48,8 +48,10 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - les kolem hráče: borovice, zelené listnáče a podzimní stromy v teplých barvách
 - kmeny stromů jsou pevné: hráč i nepřátelé se o ně zastaví a kloužou po nich
 - vesnice u spawnu: čtyři hrázděné domy se sedlovými střechami, komíny a teplými okny
+- kolem spawnu i dál po světě se generují další vesnice (4–6 domů) ve vzdálenosti 180–300 m
+- každá vesnice má kruhový plot se dvěma průchozími brankami, studnu, starý vůz, stoh, dříví, sudy a bedny
 - kamenná věž s cimbuřím a praporem, dál po světě řídké věže a rozvaliny
-- domy, věže a zdi mají collidery; dovnitř se nechodí, dveře jsou jen vizuální
+- domy, věže, zdi, ploty, vozy a studny mají collidery; dovnitř se nechodí, dveře jsou jen vizuální
 - šípy se o kmeny a stavby zastaví a zapíchnou se do nich
 - potůčky s meandry, tmavým dnem a průhlednou hladinou s odlesky západu
 - dřevěné lávky přes potůčky; mimo lávku voda zpomalí hráče na 45 % a nepřítele na 72 %
@@ -136,7 +138,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         │   ├── environment.js# slunce, mraky, prach, horizont, kameny
         │   ├── water.js      # potůčky, lávky, zpomalení ve vodě
         │   ├── trees.js      # les kolem hráče (borovice, listnáče, podzim)
-        │   ├── structures.js # vesnice, věže, rozvaliny, kolizní půdorysy
+        │   ├── structures.js # vesnice, dekorace, věže, rozvaliny, kolizní půdorysy
         │   ├── collision.js  # kruhy a obdélníky, průsečíky, volné místo
         │   ├── loader.js     # GLTF, animace, normalizeCharacter
         │   ├── input.js      # klávesy, myš, pointer lock

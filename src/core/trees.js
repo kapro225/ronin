@@ -85,6 +85,21 @@ export function createTrees(scene, structures) {
 
   state.blocked = (x, z, margin = 0) => !isFree(x, z, margin, state.colliders)
 
+  // Uvolní místo pro vesnici, která se objevila až po stromech.
+  state.clearArea = (x, z, radius) => {
+    let changed = false
+    for (const [key, trees] of state.cells) {
+      const kept = trees.filter((t) => Math.hypot(t.x - x, t.z - z) > radius)
+      if (kept.length !== trees.length) {
+        state.cells.set(key, kept)
+        changed = true
+      }
+    }
+    if (changed && Number.isFinite(state.lastX)) {
+      fillInstances(state, state.lastX, state.lastZ)
+    }
+  }
+
   state.debug = () => ({
     count: state.count,
     pine: state.pine,
