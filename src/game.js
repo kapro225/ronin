@@ -10,14 +10,20 @@ import { startLoop } from './core/loop.js'
 import {
   bindMixerEvents,
   createPlayer,
+  cycleWeapon,
   damagePlayer,
   initPlayer,
   jump,
   playClip,
+  primaryDown,
+  primaryUp,
   resetPlayer,
   startAttack,
+  switchWeapon,
+  updateAmmo,
   updatePlayer,
 } from './entities/player.js'
+import { clearArrows, updateArrows } from './entities/projectile.js'
 import { clearEnemies, createWaves, spawnWave, updateWaves } from './entities/waves.js'
 import { audio, audioState, sfx } from './systems/audio.js'
 import { initFx, shake, updateSparks } from './systems/fx.js'
@@ -44,6 +50,8 @@ export async function bootGame() {
     waves: createWaves(),
     state: 'menu',
     hitstop: 0,
+    projectiles: [],
+    stuckArrows: [],
     statusTimer: 0,
     frames: 0,
     fps: 0,
@@ -65,6 +73,10 @@ export async function bootGame() {
     pause: () => pauseGame(g),
     attack: () => startAttack(g),
     jump: () => jump(g),
+    primaryDown: () => primaryDown(g),
+    primaryUp: () => primaryUp(g),
+    weapon: (kind) => switchWeapon(g, kind),
+    cycleWeapon: () => cycleWeapon(g),
   }
 
   g.input = createInput(g)
@@ -95,13 +107,21 @@ export async function bootGame() {
 }
 
 async function build(g) {
-  const [knight, clipsData, sword] = await Promise.all([
+  const [knight, clipsData, sword, bow, quiver, arrow] = await Promise.all([
     g.loader.loadAsync(PLAYER.model),
     loadClips(g.loader),
     g.loader.loadAsync(MODELS.enemySword),
+    g.loader.loadAsync(MODELS.bow),
+    g.loader.loadAsync(MODELS.quiver),
+    g.loader.loadAsync(MODELS.arrow),
   ])
 
-  await initPlayer(g, knight, clipsData, sword.scene)
+  await initPlayer(g, knight, clipsData, {
+    sword: sword.scene,
+    bow: bow.scene,
+    quiver: quiver.scene,
+    arrow: arrow.scene,
+  })
   bindMixerEvents(g)
 
   if (DEBUG) window.__hra = debugApi(g)
@@ -127,6 +147,7 @@ function resetRun(g) {
   resetPlayer(g, { toStart: true })
   g.hitstop = 0
   shake.value = 0
+  clearArrows(g)
   g.cam.reset()
   store.set({ hurt: false, status: '' })
 }
@@ -150,6 +171,7 @@ function toMenu(g) {
   resetPlayer(g)
   g.cam.reset()
   clearEnemies(g)
+  clearArrows(g)
   store.set({ hurt: false, status: '' })
   g.setScreen('menu')
 }
@@ -160,6 +182,8 @@ function update(g, dt) {
 
   for (const e of g.enemies) e.update(g, dt)
   updateWaves(g, dt)
+  updateArrows(g, dt)
+  updateAmmo(g, dt)
 
   updateSparks(dt)
   g.cam.update(dt)
@@ -218,6 +242,17 @@ function debugApi(g) {
     get state() {
       return g.state
     },
+    get weapon() {
+      return g.player.weapon
+    },
+    get arrows() {
+      return g.player.arrows
+    },
+    weapons: g.weapons,
+    cam: g.cam,
+    pl: g.player,
+    projectiles: g.projectiles,
+    stuckArrows: g.stuckArrows,
     startRun: () => startRun(g),
     pauseGame: () => pauseGame(g),
     resumeGame: () => resumeGame(g),
@@ -228,6 +263,9 @@ function debugApi(g) {
       g.cam.distance = d
     },
     attack: () => startAttack(g),
+    primaryDown: () => primaryDown(g),
+    primaryUp: () => primaryUp(g),
+    switchWeapon: (kind) => switchWeapon(g, kind),
     setFacing: (f) => (g.player.facing = f),
     faceEnemy: (i) => {
       const e = g.enemies[i]

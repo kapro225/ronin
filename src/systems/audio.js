@@ -172,4 +172,89 @@ export const sfx = {
     env(ctx, lp, 0.16, 0.004, 0.06)
     src.start()
   },
+  bowDraw() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.5)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 4
+    bp.frequency.setValueAtTime(420, t)
+    bp.frequency.linearRampToValueAtTime(760, t + 0.45)
+    src.connect(bp)
+    env(ctx, bp, 0.22, 0.05, 0.42)
+    src.start(t)
+    src.stop(t + 0.5)
+  },
+  bowRelease() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    // tětiva
+    const osc = ctx.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(340, t)
+    osc.frequency.exponentialRampToValueAtTime(120, t + 0.18)
+    env(ctx, osc, 0.4, 0.002, 0.2)
+    osc.start(t)
+    osc.stop(t + 0.22)
+    // vzduch
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.14)
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 900
+    src.connect(hp)
+    env(ctx, hp, 0.18, 0.002, 0.12)
+    src.start(t)
+    src.stop(t + 0.15)
+  },
+  arrowHit() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(190, t)
+    osc.frequency.exponentialRampToValueAtTime(70, t + 0.12)
+    env(ctx, osc, 0.55, 0.003, 0.14)
+    osc.start(t)
+    osc.stop(t + 0.16)
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.09)
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 1500
+    src.connect(hp)
+    env(ctx, hp, 0.28, 0.002, 0.08)
+    src.start(t)
+    src.stop(t + 0.1)
+  },
+  empty() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(140, t)
+    osc.frequency.exponentialRampToValueAtTime(90, t + 0.07)
+    env(ctx, osc, 0.12, 0.002, 0.07)
+    osc.start(t)
+    osc.stop(t + 0.09)
+  },
+  arrowStick() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.08)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 700
+    src.connect(lp)
+    env(ctx, lp, 0.2, 0.003, 0.07)
+    src.start(t)
+  },
 }

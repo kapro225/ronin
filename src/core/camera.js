@@ -9,7 +9,9 @@ export function createCameraRig(g) {
     yaw: CAMERA.startYaw,
     pitch: CAMERA.startPitch,
     distance: CAMERA.startDistance,
+    fov: CAMERA.fov,
     target: new THREE.Vector3(0, 1.35, 0),
+    look: new THREE.Vector3(0, 1.35, 0),
     pos: new THREE.Vector3(0, 2.6, 6),
     desired: new THREE.Vector3(),
   }
@@ -18,6 +20,17 @@ export function createCameraRig(g) {
     rig.yaw = CAMERA.startYaw
     rig.pitch = CAMERA.startPitch
     rig.distance = CAMERA.startDistance
+    rig.fov = CAMERA.fov
+    rig.look.set(0, 1.35, 0)
+  }
+
+  // přiblížení/oddálení na klávesách 6 a 7
+  rig.zoomBy = (delta) => {
+    rig.distance = THREE.MathUtils.clamp(
+      rig.distance + delta,
+      CAMERA.minDistance,
+      CAMERA.maxDistance
+    )
   }
 
   rig.update = (dt) => updateCamera(g, rig, dt)
@@ -29,51 +42,68 @@ export function createCameraRig(g) {
     rig.pitch = THREE.MathUtils.clamp(rig.pitch + e.movementY * 0.0022, -0.32, 1.05)
   })
 
-  window.addEventListener(
-    'wheel',
-    (e) => {
-      rig.distance = THREE.MathUtils.clamp(
-        rig.distance + e.deltaY * 0.0035,
-        CAMERA.minDistance,
-        CAMERA.maxDistance
-      )
-    },
-    { passive: true }
-  )
-
   return rig
 }
 
 function updateCamera(g, rig, dt) {
   const p = g.player.group
   rig.target.set(p.position.x, p.position.y + 1.35, p.position.z)
-  const cp = Math.cos(rig.pitch)
-  rig.desired.set(
-    rig.target.x + Math.sin(rig.yaw) * cp * rig.distance,
-    rig.target.y + Math.sin(rig.pitch) * rig.distance,
-    rig.target.z + Math.cos(rig.yaw) * cp * rig.distance
-  )
-  rig.desired.y = Math.max(rig.desired.y, 0.45)
 
-  // kamera nesmí skončit uvnitř nepřítele
-  const dir = rig.desired.clone().sub(rig.target)
-  const len = dir.length()
-  dir.normalize()
-  let best = len
-  for (const e of g.enemies) {
-    if (e.dead) continue
-    const c = e.root.position.clone().setY(1.1)
-    const t = c.clone().sub(rig.target).dot(dir)
-    if (t <= 0 || t > best) continue
-    const closest = rig.target.clone().addScaledVector(dir, t)
-    if (closest.distanceTo(c) < 0.62) best = Math.max(2.2, t - 0.35)
+  const pl = g.player
+  const aimCam = !rig.freeCam && pl.weapon === 'bow' && (pl.drawing || pl.zooming)
+  lookWant.copy(rig.target)
+
+  if (aimCam) {
+    // kamera přes rameno: zaměřovač uprostřed obrazovky míří dopředu
+    const pitch = THREE.MathUtils.clamp(rig.pitch - CAMERA.startPitch, -0.8, 0.85)
+    const cp = Math.cos(pitch)
+    aimDir.set(-Math.sin(rig.yaw) * cp, -Math.sin(pitch), -Math.cos(rig.yaw) * cp)
+    aimRight.set(-aimDir.z, 0, aimDir.x).normalize()
+    shoulder
+      .set(p.position.x, p.position.y + 1.55, p.position.z)
+      .addScaledVector(aimRight, CAMERA.aimShoulder)
+    rig.desired.copy(shoulder).addScaledVector(aimDir, -CAMERA.aimDistance)
+    rig.desired.y = Math.max(rig.desired.y, 0.5)
+    lookWant.copy(shoulder).addScaledVector(aimDir, 40)
+  } else {
+    const cp = Math.cos(rig.pitch)
+    rig.desired.set(
+      rig.target.x + Math.sin(rig.yaw) * cp * rig.distance,
+      rig.target.y + Math.sin(rig.pitch) * rig.distance,
+      rig.target.z + Math.cos(rig.yaw) * cp * rig.distance
+    )
+    rig.desired.y = Math.max(rig.desired.y, 0.45)
+
+    // kamera nesmí skončit uvnitř nepřítele
+    const dir = rig.desired.clone().sub(rig.target)
+    const len = dir.length()
+    dir.normalize()
+    let best = len
+    for (const e of g.enemies) {
+      if (e.dead) continue
+      const c = e.root.position.clone().setY(1.1)
+      const t = c.clone().sub(rig.target).dot(dir)
+      if (t <= 0 || t > best) continue
+      const closest = rig.target.clone().addScaledVector(dir, t)
+      if (closest.distanceTo(c) < 0.62) best = Math.max(2.2, t - 0.35)
+    }
+    rig.desired.copy(rig.target).addScaledVector(dir, best)
   }
-  rig.desired.copy(rig.target).addScaledVector(dir, best)
 
   const k = 1 - Math.pow(0.0015, dt)
   rig.pos.lerp(rig.desired, k)
+  const lookK = 1 - Math.pow(0.0004, dt)
+  rig.look.lerp(lookWant, lookK)
   g.camera.position.copy(rig.pos)
-  g.camera.lookAt(rig.target)
+  g.camera.lookAt(rig.look)
+
+  // míření lukem zúží zorné pole
+  const wantFov = pl.weapon === 'bow' && pl.zooming ? CAMERA.aimFov : CAMERA.fov
+  rig.fov = THREE.MathUtils.damp(rig.fov, wantFov, 10, dt)
+  if (Math.abs(g.camera.fov - rig.fov) > 0.01) {
+    g.camera.fov = rig.fov
+    g.camera.updateProjectionMatrix()
+  }
 
   if (shake.value > 0) {
     const s = shake.value * shake.value
@@ -83,6 +113,11 @@ function updateCamera(g, rig, dt) {
     shake.value = Math.max(0, shake.value - dt * 1.9)
   }
 }
+
+const aimDir = new THREE.Vector3()
+const aimRight = new THREE.Vector3()
+const shoulder = new THREE.Vector3()
+const lookWant = new THREE.Vector3()
 
 const fadeRay = new THREE.Vector3()
 const fadeTo = new THREE.Vector3()

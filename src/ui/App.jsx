@@ -89,7 +89,7 @@ function Shell({ screen }) {
   )
 }
 
-function Hud({ hp, maxHp, status, visible }) {
+function Hud({ hp, maxHp, status, visible, arrows, aiming }) {
   const ratio = Math.max(0, hp) / maxHp
   return (
     <>
@@ -107,6 +107,27 @@ function Hud({ hp, maxHp, status, visible }) {
         {visible ? status : ''}
       </div>
 
+      <div
+        id="ammo"
+        className={[visible && arrows ? 'show' : '', arrows && arrows.have === 0 ? 'empty' : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <span className="ammo-label">Šípy</span>
+        <span className="ammo-ticks">
+          {arrows
+            ? Array.from({ length: arrows.max }, (_, i) => (
+                <i key={i} className={i < arrows.have ? 'on' : ''} />
+              ))
+            : null}
+        </span>
+        <span className="ammo-num">{arrows ? `${arrows.have} / ${arrows.max}` : ''}</span>
+      </div>
+
+      <div id="crosshair" className={visible && aiming ? 'show' : ''}>
+        <i className="dot" />
+      </div>
+
       <div id="hud" className={visible ? 'show' : ''}>
         <div className="keys">
           <span>
@@ -122,13 +143,19 @@ function Hud({ hp, maxHp, status, visible }) {
             <kbd>Space</kbd> skok
           </span>
           <span>
-            <b>LMB</b> útok
+            <b>LMB</b> útok / natažení luku
           </span>
           <span>
-            <b>RMB</b> blok
+            <b>RMB</b> blok / míření
           </span>
           <span>
-            <b>myš</b> kamera
+            <kbd>1</kbd>
+            <kbd>2</kbd>
+            <kbd>Q</kbd> zbraň
+          </span>
+          <span>
+            <kbd>6</kbd>
+            <kbd>7</kbd> zoom
           </span>
           <span>
             <kbd>M</kbd> zvuk
@@ -151,7 +178,14 @@ export function App() {
     <>
       <Loader visible={s.screen === 'loading'} progress={s.loading} hint={s.loadHint} />
       <Shell screen={s.screen} />
-      <Hud hp={s.hp} maxHp={s.maxHp} status={s.status} visible={hudOn} />
+      <Hud
+        hp={s.hp}
+        maxHp={s.maxHp}
+        status={s.status}
+        visible={hudOn}
+        arrows={s.arrows}
+        aiming={s.aiming}
+      />
       <div id="vignette" style={{ opacity: s.hurt ? 1 : 0 }} />
       <div id="mute">{s.muted ? 'zvuk vypnutý (M)' : ''}</div>
       {s.mouseHint ? <div id="mousehint">{s.mouseHint}</div> : null}

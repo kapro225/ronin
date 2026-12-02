@@ -15,6 +15,11 @@ export function createInput(g) {
       else if (g.state === 'playing') g.commands.pause()
     }
     if (e.code === 'Enter' && g.state === 'menu') g.commands.start()
+    if (e.code === 'Digit1') g.commands.weapon('sword')
+    if (e.code === 'Digit2') g.commands.weapon('bow')
+    if (e.code === 'KeyQ' && !e.repeat) g.commands.cycleWeapon()
+    if (e.code === 'Digit6' && g.state === 'playing') g.cam.zoomBy(0.55)
+    if (e.code === 'Digit7' && g.state === 'playing') g.cam.zoomBy(-0.55)
     if (e.code === 'Space') {
       e.preventDefault()
       if (!e.repeat) g.commands.jump() // hned, aby se rychlý ťuk neztratil mezi snímky
@@ -38,15 +43,31 @@ export function createInput(g) {
     }
     if (e.button === 0) {
       mouse.left = true
-      g.commands.attack()
+      g.commands.primaryDown()
     }
     if (e.button === 2) mouse.right = true
   })
 
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 0) mouse.left = false
+    if (e.button === 0) {
+      mouse.left = false
+      g.commands.primaryUp()
+    }
     if (e.button === 2) mouse.right = false
   })
+
+  // kolečko přepíná zbraně (zoom je na 6 / 7)
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (g.state !== 'playing') return
+      const now = performance.now()
+      if (now - (g.wheelAt || 0) < 220) return
+      g.wheelAt = now
+      g.commands.cycleWeapon()
+    },
+    { passive: true }
+  )
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 

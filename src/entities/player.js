@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import {
   ATTACKS,
+  BOW,
   GRAVITY,
   IDLE_CLIP,
   JUMP_SPEED,
-  MODELS,
   PLAYER,
   RUN_SPEED,
   WALK_SPEED,
@@ -14,6 +14,8 @@ import { sfx } from '../systems/audio.js'
 import { playerHitCheck } from '../systems/combat.js'
 import { addTrauma, flashVignette } from '../systems/fx.js'
 import { store } from '../ui/store.js'
+import { shootArrow } from './projectile.js'
+import { equipWeapon, initWeapons, updateBowPose } from './weapons.js'
 
 // Hráč: model, animace, pohyb, útok, skok, blok a zdraví.
 // Veškerý stav drží objekt v g.player, funkce dostávají hru jako parametr.
@@ -30,6 +32,15 @@ export function createPlayer(g) {
     currentAction: null,
     currentName: '',
     swordTemplate: null,
+
+    weapon: 'sword', // 'sword' | 'bow'
+    arrows: BOW.arrowsMax,
+    arrowTimer: 0,
+    drawing: false,
+    aiming: false,
+    zooming: false,
+    drawTimer: 0,
+    releaseTimer: 0,
 
     hp: PLAYER.maxHp,
     dead: false,
@@ -54,10 +65,10 @@ export function createPlayer(g) {
 }
 
 // Načte Knighta, navlékne meč, postaví mixer a nastaví idle.
-export async function initPlayer(g, knight, clips, swordTemplate) {
+export async function initPlayer(g, knight, clips, assets) {
   const p = g.player
   p.clips = clips
-  p.swordTemplate = swordTemplate
+  p.swordTemplate = assets.sword
 
   p.model = knight.scene
   normalizeCharacter(p.model, PLAYER.height)
@@ -70,7 +81,7 @@ export async function initPlayer(g, knight, clips, swordTemplate) {
   })
   p.group.add(p.model)
 
-  await attachWeapon(g)
+  await initWeapons(g, assets)
 
   p.mixer = new THREE.AnimationMixer(p.model)
   for (const [name, clip] of Object.entries(clips)) {
@@ -78,23 +89,6 @@ export async function initPlayer(g, knight, clips, swordTemplate) {
   }
 
   playClip(g, IDLE_CLIP, 0)
-}
-
-// Dvouruční meč ze stejné sady jako mají nepřátelé; +Y = čepel, počátek u záštity.
-async function attachWeapon(g) {
-  const p = g.player
-  const slot = findNode(p.model, 'handslot.r', 'hand.r')
-  if (!slot) return
-  const gltf = await g.loader.loadAsync(MODELS.sword)
-  const weapon = gltf.scene
-  weapon.scale.setScalar(0.9)
-  weapon.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true
-      o.receiveShadow = true
-    }
-  })
-  slot.add(weapon)
 }
 
 // Jednoručka pro nepřátele — šablona se klonuje.
@@ -138,6 +132,7 @@ export function playClip(g, name, fade = 0.18, { once = false, timeScale = 1, re
 
 export function startAttack(g) {
   const p = g.player
+  if (p.weapon !== 'sword') return
   if (p.blocking || !p.actions.size || p.dead) return
   if (p.attacking) {
     p.comboQueued = true
@@ -160,11 +155,99 @@ function playAttack(g) {
 
 export function jump(g) {
   const p = g.player
-  if (!p.onGround || p.attacking || p.blocking || p.dead) return
+  if (!p.onGround || p.attacking || p.blocking || p.drawing || p.zooming || p.dead) return
   p.onGround = false
   p.vy = JUMP_SPEED
   p.jumpTimer = 0
   playClip(g, 'Jump_Start', 0.08, { once: true })
+}
+
+// ---------------------------------------------------------------- luk
+export function primaryDown(g) {
+  if (g.player.weapon === 'bow') startDraw(g)
+  else startAttack(g)
+}
+
+export function primaryUp(g) {
+  if (g.player.weapon === 'bow') releaseDraw(g)
+}
+
+export function switchWeapon(g, kind) {
+  const p = g.player
+  if (g.state !== 'playing') return
+  if (kind !== 'sword' && kind !== 'bow') return
+  if (p.weapon === kind) return
+
+  p.drawing = false
+  p.aiming = false
+  p.zooming = false
+  p.drawTimer = 0
+  p.releaseTimer = 0
+  p.attacking = false
+  p.attackAction = null
+  p.comboQueued = false
+  p.comboStep = 0
+  p.weapon = kind
+
+  equipWeapon(g, kind)
+  playClip(g, kind === 'bow' ? BOW.idle : IDLE_CLIP, 0.2)
+  store.set({ aiming: false })
+  updateAmmoUI(g)
+  sfx.ui()
+}
+
+export function cycleWeapon(g) {
+  switchWeapon(g, g.player.weapon === 'sword' ? 'bow' : 'sword')
+}
+
+function startDraw(g) {
+  const p = g.player
+  if (p.dead) return
+  if (p.arrows <= 0) {
+    sfx.empty()
+    return
+  }
+  p.drawing = true
+  p.aiming = false
+  p.drawTimer = 0
+  p.releaseTimer = 0
+  playClip(g, BOW.draw, 0.12, { once: true, restart: true })
+  sfx.bowDraw()
+}
+
+function releaseDraw(g) {
+  const p = g.player
+  if (!p.drawing) return
+  p.drawing = false
+  p.aiming = false
+  p.drawTimer = 0
+  p.releaseTimer = 0.5
+  p.arrows = Math.max(0, p.arrows - 1)
+  updateAmmoUI(g)
+  playClip(g, BOW.release, 0.06, { once: true, restart: true })
+  sfx.bowRelease()
+  shootArrow(g)
+}
+
+export function updateAmmo(g, dt) {
+  const p = g.player
+  if (p.dead || p.arrows >= BOW.arrowsMax) {
+    p.arrowTimer = 0
+    return
+  }
+  p.arrowTimer += dt
+  while (p.arrowTimer >= BOW.regen && p.arrows < BOW.arrowsMax) {
+    p.arrowTimer -= BOW.regen
+    p.arrows++
+    updateAmmoUI(g)
+  }
+}
+
+export function updateAmmoUI(g) {
+  const p = g.player
+  store.set({
+    arrows: p.weapon === 'bow' ? { have: p.arrows, max: BOW.arrowsMax } : null,
+  })
 }
 
 // Kombu chybí konec animace — posloucháme mixer a případný další útok spustíme.
@@ -214,6 +297,31 @@ export function updatePlayer(g, dt) {
     p.landTimer -= dt
   }
 
+  // natahování luku: po chvíli držení přejde do plného natažení
+  if (p.weapon === 'bow') {
+    if (p.drawing) {
+      p.drawTimer += dt
+      if (!p.aiming && p.drawTimer >= BOW.drawTime) {
+        p.aiming = true
+        playClip(g, BOW.aim, 0.2)
+      }
+    }
+    if (p.releaseTimer > 0) {
+      p.releaseTimer -= dt
+      if (p.releaseTimer <= 0 && !p.drawing) playClip(g, BOW.idle, 0.18)
+    }
+  }
+
+  // pravé tlačítko = přiblížení a zaměřovač (jen luk)
+  const mouse = g.input.mouse
+  const zooming = p.weapon === 'bow' && mouse.right
+  if (zooming !== p.zooming) p.zooming = zooming
+  const aimingUi = p.weapon === 'bow' && (p.drawing || p.zooming)
+  if (aimingUi !== p.aimingUi) {
+    p.aimingUi = aimingUi
+    store.set({ aiming: aimingUi })
+  }
+
   const keys = g.input.keys
   const ix = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
   const iz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)
@@ -229,6 +337,7 @@ export function updatePlayer(g, dt) {
   if (moveDir.lengthSq() > 0 && !p.blocking) {
     targetSpeed = running ? RUN_SPEED : WALK_SPEED
     if (p.attacking) targetSpeed *= 0.2
+    if (p.drawing || p.zooming) targetSpeed *= BOW.moveScale
   }
 
   p.velocity = THREE.MathUtils.damp(p.velocity, targetSpeed, 12, dt)
@@ -244,6 +353,14 @@ export function updatePlayer(g, dt) {
       p.stepTimer = running ? 0.28 : 0.42
       sfx.step()
     }
+  }
+
+  // při míření se postava otáčí za kamerou
+  if (p.drawing || p.zooming) {
+    const target = Math.atan2(-Math.sin(g.cam.yaw), -Math.cos(g.cam.yaw))
+    let diff = target - p.facing
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+    p.facing += diff * Math.min(1, dt * 12)
   }
   if (p.model) p.model.rotation.y = p.facing
 
@@ -265,9 +382,8 @@ export function updatePlayer(g, dt) {
     }
   }
 
-  // blok
-  const mouse = g.input.mouse
-  if (!p.attacking && p.actions.size) {
+  // blok jen s mečem
+  if (p.weapon === 'sword' && !p.attacking && p.actions.size) {
     if (mouse.right && !p.blocking) {
       p.blocking = true
       playClip(g, 'Melee_Blocking', 0.15)
@@ -277,13 +393,31 @@ export function updatePlayer(g, dt) {
     }
   }
 
-  if (p.actions.size && !p.attacking && !p.blocking && p.onGround && p.landTimer <= 0) {
-    if (p.velocity > 4.2) playClip(g, 'Running_A', 0.22)
+  // animace pohybu (luk má vlastní idle a běh)
+  if (
+    p.actions.size &&
+    !p.attacking &&
+    !p.blocking &&
+    !p.drawing &&
+    p.releaseTimer <= 0 &&
+    p.onGround &&
+    p.landTimer <= 0
+  ) {
+    if (p.weapon === 'bow') {
+      if (p.velocity > 4.2) playClip(g, hasClip(p, BOW.run) ? BOW.run : 'Running_A', 0.22)
+      else if (p.velocity > 0.25) playClip(g, 'Walking_A', 0.22)
+      else playClip(g, BOW.idle, 0.28)
+    } else if (p.velocity > 4.2) playClip(g, 'Running_A', 0.22)
     else if (p.velocity > 0.25) playClip(g, 'Walking_A', 0.22)
     else playClip(g, IDLE_CLIP, 0.28)
   }
 
   if (p.mixer) p.mixer.update(dt)
+  updateBowPose(g)
+}
+
+function hasClip(p, name) {
+  return p.actions.has(name)
 }
 
 export function damagePlayer(g, amount) {
@@ -317,6 +451,11 @@ export function diePlayer(g) {
   p.blocking = false
   p.attackAction = null
   p.comboQueued = false
+  p.drawing = false
+  p.aiming = false
+  p.zooming = false
+  p.releaseTimer = 0
+  store.set({ aiming: false })
   playClip(g, 'Death_A', 0.1, { once: true, restart: true })
   sfx.death()
   if (document.pointerLockElement) document.exitPointerLock()
@@ -345,6 +484,14 @@ export function resetPlayer(g, { toStart = false } = {}) {
   p.comboStep = 0
   p.comboQueued = false
   p.blocking = false
+  p.drawing = false
+  p.aiming = false
+  p.zooming = false
+  p.drawTimer = 0
+  p.releaseTimer = 0
+  p.arrows = BOW.arrowsMax
+  p.arrowTimer = 0
+  p.weapon = 'sword'
   p.vy = 0
   p.onGround = true
   p.landTimer = 0
@@ -357,7 +504,10 @@ export function resetPlayer(g, { toStart = false } = {}) {
     g.input.mouse.left = false
     g.input.mouse.right = false
   }
+  if (g.weapons) equipWeapon(g, 'sword')
   updateHpUI(g)
+  updateAmmoUI(g)
+  store.set({ aiming: false })
   playClip(g, IDLE_CLIP, 0)
 }
 

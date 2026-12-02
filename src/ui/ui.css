@@ -247,6 +247,71 @@ kbd {
 }
 #status.show { opacity: 1; }
 
+/* ---------- munice a zaměřovač ---------- */
+#ammo {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, .62);
+  border: 1px solid rgba(255, 255, 255, .09);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .25s ease;
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+#ammo.show { opacity: 1; }
+.ammo-ticks { display: flex; gap: 3px; }
+.ammo-ticks i {
+  width: 5px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .14);
+  transition: background .2s ease;
+}
+.ammo-ticks i.on { background: var(--fg); }
+#ammo.empty .ammo-num { color: #e8615a; }
+.ammo-num {
+  color: var(--fg);
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+
+#crosshair {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#crosshair.show { opacity: 1; }
+#crosshair::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+}
+#crosshair .dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .45), 0 0 12px rgba(255, 255, 255, .55);
+}
+
 #mousehint {
   position: fixed;
   left: 50%;

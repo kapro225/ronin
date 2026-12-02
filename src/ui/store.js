@@ -14,7 +14,8 @@ let state = {
   status: '',
   hurt: false,
   mouseHint: '',
-  arrows: null, // připraveno na luk: { have, max }
+  aiming: false,
+  arrows: null, // { have, max } — jen když je v ruce luk
 }
 
 const subs = new Set()

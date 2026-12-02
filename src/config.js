@@ -10,12 +10,16 @@ export const CLIP_URLS = [
   '/modely/animace/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb',
   '/modely/animace/Animations/gltf/Rig_Medium/Rig_Medium_MovementAdvanced.glb',
   '/modely/animace/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb',
+  '/modely/animace/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb',
 ]
 
 export const MODELS = {
   player: '/modely/Characters/gltf/Knight.glb',
   sword: '/modely/Assets/gltf/sword_2handed.gltf',
   enemySword: '/modely/Assets/gltf/sword_1handed.gltf',
+  bow: '/modely/Assets/gltf/bow_withString.gltf',
+  quiver: '/modely/Assets/gltf/quiver.gltf',
+  arrow: '/modely/Assets/gltf/arrow_bow.gltf',
 }
 
 export const PLAYER = {
@@ -43,6 +47,25 @@ export const RUN_SPEED = 6.2
 export const GRAVITY = 20
 export const JUMP_SPEED = 6.4
 
+// Luk a šípy
+export const BOW = {
+  idle: 'Ranged_Bow_Idle',
+  draw: 'Ranged_Bow_Draw',
+  aim: 'Ranged_Bow_Aiming_Idle',
+  release: 'Ranged_Bow_Release',
+  run: 'Running_HoldingBow',
+  drawTime: 0.55, // po této době se držení změní v plné natažení
+  damage: 45,
+  speed: 45, // m/s
+  gravity: 4, // mírný pokles
+  range: 60, // cílová vzdálenost zaměřovače
+  arrowsMax: 10,
+  regen: 10, // +1 šíp každých 10 s
+  moveScale: 0.5, // pohyb při natahování
+  radius: 0.55, // zásahová koule nepřítele
+  stickTime: 18, // jak dlouho trčí šíp v zemi
+}
+
 export const IDLE_CLIP = 'Melee_2H_Idle'
 export const ATTACKS = [
   'Melee_2H_Attack_Slice',
@@ -68,4 +91,8 @@ export const CAMERA = {
   startDistance: 5.8,
   minDistance: 2.2,
   maxDistance: 9,
+  zoomStep: 0.55, // klávesy 6 / 7
+  aimFov: 32, // přiblížení při míření lukem
+  aimShoulder: 0.8, // kamera při míření u pravého ramene
+  aimDistance: 3.6,
 }
