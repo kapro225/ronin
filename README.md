@@ -2,6 +2,10 @@
 
 Třetí osoba, aréna, dvouruční meč a luk, vlny nepřátel. Postaveno na Three.js + Vite + React, běží v prohlížeči.
 
+## Živá verze
+
+**https://ronin-cia.pages.dev** — zdarma na Cloudflare Pages, zdrojový kód na [GitHubu](https://github.com/kapro225/ronin).
+
 ## Spuštění
 
 ```bash
@@ -11,6 +15,13 @@ npm run dev      # → http://localhost:5173
 ```
 
 Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run preview`.
+
+Nasazení nové verze (Cloudflare Pages, zdarma):
+
+```bash
+npm run build
+npx wrangler pages deploy dist --project-name ronin --branch main
+```
 
 ## Ovládání
 
