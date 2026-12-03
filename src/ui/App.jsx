@@ -1,5 +1,7 @@
 import { useStore } from './store.js'
 import { actions } from './bridge.js'
+import { SUPERS } from '../systems/progress.js'
+import { Shop } from './Shop.jsx'
 import './ui.css'
 
 const SCREENS = {
@@ -157,6 +159,19 @@ function Settings({ open, volume, sensitivity }) {
             Hotovo
           </button>
         </div>
+        <div className="set-danger">
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              if (window.confirm('Smazat zlaťáky, vylepšení i superschopnosti?')) {
+                actions.resetProgress()
+              }
+            }}
+          >
+            Smazat postup
+          </button>
+        </div>
         <div className="foot">Esc zavře · M ztlumí zvuk</div>
       </div>
     </div>
@@ -190,6 +205,25 @@ function Hud({ hp, maxHp, status, visible, arrows, aiming, run }) {
           <span>Skóre</span>
           <b>{run.score}</b>
         </div>
+        <div className="gold">
+          <span>Zlaťáky</span>
+          <b>{run.gold || 0}</b>
+        </div>
+      </div>
+
+      <div id="abilities" className={visible ? 'show' : ''}>
+        {run.progress?.equipped ? (
+          <div className={'ability' + (run.superCd > 0 ? ' cooling' : ' ready')}>
+            <b>{SUPERS[run.progress.equipped]?.label || run.progress.equipped}</b>
+            <span>{run.superCd > 0 ? `${run.superCd} s` : 'E'}</span>
+          </div>
+        ) : null}
+        {run.progress?.dash ? (
+          <div className={'ability' + (run.dashCd > 0 ? ' cooling' : ' ready')}>
+            <b>Dash</b>
+            <span>{run.dashCd > 0 ? `${run.dashCd} s` : '⇧⇧'}</span>
+          </div>
+        ) : null}
       </div>
 
       <div id="status" className={visible ? 'show' : ''}>
@@ -229,6 +263,16 @@ function Hud({ hp, maxHp, status, visible, arrows, aiming, run }) {
             <kbd>Shift</kbd> běh
           </span>
           <span>
+            <kbd>Shift</kbd>
+            <kbd>Shift</kbd> dash
+          </span>
+          <span>
+            <kbd>E</kbd> schopnost
+          </span>
+          <span>
+            <kbd>B</kbd> obchod
+          </span>
+          <span>
             <kbd>Space</kbd> skok
           </span>
           <span>
@@ -266,8 +310,9 @@ export function App() {
   return (
     <>
       <Loader visible={s.screen === 'loading'} progress={s.loading} hint={s.loadHint} />
-      <Shell screen={s.screen} run={s} />
+      <Shell screen={s.shopOpen ? 'shop' : s.screen} run={s} />
       <Settings open={s.settingsOpen} volume={s.volume} sensitivity={s.sensitivity} />
+      <Shop open={s.shopOpen} progress={s.progress} gold={s.gold} />
       <Hud
         hp={s.hp}
         maxHp={s.maxHp}

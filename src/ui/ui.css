@@ -513,3 +513,176 @@ kbd {
   transition: opacity .25s ease-out;
   z-index: 4;
 }
+
+/* ---------- zlaťáky a schopnosti ---------- */
+#runstats .gold b { color: #e8c76a; }
+
+#abilities {
+  position: fixed;
+  right: 24px;
+  bottom: 86px;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+#abilities.show { opacity: 1; }
+.ability {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: rgba(10, 13, 18, .62);
+  backdrop-filter: blur(6px);
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+.ability b { font-weight: 500; }
+.ability span {
+  font-variant-numeric: tabular-nums;
+  color: #e8c76a;
+}
+.ability.ready span { color: #8fe0a0; }
+.ability.cooling { opacity: .6; }
+
+/* ---------- obchod ---------- */
+#shop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 9, .74);
+  backdrop-filter: blur(8px);
+}
+#shop.show { display: grid; }
+.shop-panel {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 26px 28px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: linear-gradient(180deg, rgba(24, 29, 38, .98), rgba(15, 19, 26, .98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+}
+.shop-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.shop-head h2 {
+  margin: 5px 0 0;
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: .03em;
+}
+.shop-gold { margin-left: auto; text-align: right; }
+.shop-gold span {
+  display: block;
+  font-size: 9px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.shop-gold b {
+  font-size: 24px;
+  color: #e8c76a;
+  font-variant-numeric: tabular-nums;
+}
+.shop-close {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.shop-close:hover { color: var(--fg); }
+.shop-section { margin-top: 24px; }
+.shop-section h3 {
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.shop-note {
+  margin: -4px 0 12px;
+  font-size: 11px;
+  color: rgba(232, 237, 244, .45);
+}
+.shop-row,
+.shop-super {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+}
+.shop-super { grid-template-columns: 1fr auto; }
+.shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.shop-info b { font-size: 13px; font-weight: 500; }
+.shop-info span { font-size: 11px; color: var(--muted); }
+.shop-dots { display: flex; gap: 4px; }
+.shop-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+}
+.shop-dots i.on { background: var(--accent); }
+.shop-buy,
+.shop-equip {
+  width: auto;
+  padding: 8px 14px;
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: none;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: .38; cursor: default; }
+.btn:disabled:hover { background: rgba(255, 255, 255, .05); }
+.shop-row.maxed { opacity: .62; }
+.shop-super.equipped {
+  border-color: rgba(232, 199, 106, .35);
+  background: rgba(232, 199, 106, .06);
+}
+.shop-foot {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(232, 237, 244, .3);
+}
+.set-danger { margin-top: 10px; }
+.btn.danger {
+  color: #e88a80;
+  border-color: rgba(217, 74, 61, .3);
+}
+.btn.danger:hover { background: rgba(217, 74, 61, .18); }
+
+@media (max-width: 620px) {
+  .shop-panel { padding: 20px 16px; }
+  .shop-row { grid-template-columns: 1fr auto; }
+  .shop-dots { display: none; }
+  .shop-head h2 { font-size: 18px; }
+}

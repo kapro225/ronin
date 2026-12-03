@@ -12,10 +12,15 @@ import {
 import { findNode, normalizeCharacter } from '../core/loader.js'
 import { sfx } from '../systems/audio.js'
 import { playerHitCheck } from '../systems/combat.js'
-import { addTrauma, flashVignette } from '../systems/fx.js'
+import { addTrauma, emitSparks, flashVignette } from '../systems/fx.js'
 import { store } from '../ui/store.js'
 import { shootArrow } from './projectile.js'
 import { equipWeapon, initWeapons, updateBowPose } from './weapons.js'
+
+const DASH_TIME = 0.18
+const DASH_DISTANCE = 3.8
+const DASH_COOLDOWN = 4
+const DASH_INVULN = 0.2
 
 // Hráč: model, animace, pohyb, útok, skok, blok a zdraví.
 // Veškerý stav drží objekt v g.player, funkce dostávají hru jako parametr.
@@ -61,10 +66,64 @@ export function createPlayer(g) {
     lungeTimer: 0,
     stepTimer: 0,
     velocity: 0,
+
+    // vylepšení a superschopnosti
+    maxHp: PLAYER.maxHp,
+    damageBonus: 0,
+    speedScale: 1,
+    attackScale: 1,
+    hasDash: false,
+    superKind: null,
+    superCd: 0,
+    superAiming: false,
+    dashTimer: 0,
+    dashCd: 0,
+    dashDir: new THREE.Vector3(0, 0, 1),
   }
 }
 
-// Načte Knighta, navlékne meč, postaví mixer a nastaví idle.
+// Promítne trvalá vylepšení do statistik hráče. Vrací změnu max HP,
+// aby se při koupi dalo hned doplnit i aktuální zdraví.
+export function applyProgress(g) {
+  const p = g.player
+  const prog = g.progress
+  const u = prog?.upgrades ?? {}
+  const before = p.maxHp
+  p.maxHp = PLAYER.maxHp + (u.hp || 0) * 10
+  p.damageBonus = (u.damage || 0) * 5
+  p.speedScale = 1 + (u.speed || 0) * 0.02
+  p.attackScale = 1 + (u.attackSpeed || 0) * 0.08
+  p.hasDash = !!prog?.dash
+  p.superKind = prog?.equipped || null
+  return p.maxHp - before
+}
+
+// Dvojklik Shift: krátký úskok po směru pohybu, jinak po směru kamery.
+export function dash(g) {
+  const p = g.player
+  if (g.state !== 'playing' || p.dead) return false
+  if (!p.hasDash || p.dashCd > 0 || p.dashTimer > 0) return false
+
+  const keys = g.input.keys
+  const ix = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
+  const iz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)
+  const forward = new THREE.Vector3(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw))
+  const right = new THREE.Vector3(-forward.z, 0, forward.x)
+  const dir = new THREE.Vector3()
+  if (ix || iz) dir.addScaledVector(forward, iz).addScaledVector(right, ix).normalize()
+  else dir.copy(forward)
+
+  p.dashDir.copy(dir)
+  p.dashTimer = DASH_TIME
+  p.dashCd = DASH_COOLDOWN
+  p.invuln = Math.max(p.invuln, DASH_INVULN)
+  p.facing = Math.atan2(dir.x, dir.z)
+  if (p.model) p.model.rotation.y = p.facing
+  emitSparks(p.group.position.clone().setY(0.9), 14)
+  sfx.dash()
+  return true
+}
+
 export async function initPlayer(g, knight, clips, assets) {
   const p = g.player
   p.clips = clips
@@ -166,7 +225,11 @@ export function startAttack(g) {
 function playAttack(g) {
   const p = g.player
   const name = ATTACKS[p.comboStep % ATTACKS.length]
-  p.attackAction = playClip(g, name, 0.09, { once: true, timeScale: 1.15, restart: true })
+  p.attackAction = playClip(g, name, 0.09, {
+    once: true,
+    timeScale: 1.15 * (p.attackScale || 1),
+    restart: true,
+  })
   p.attackHitDone = false
   p.lungeTimer = 0.12
   sfx.swing()
@@ -332,11 +395,15 @@ export function updatePlayer(g, dt) {
     }
   }
 
+  // odpočty schopností
+  if (p.superCd > 0) p.superCd = Math.max(0, p.superCd - dt)
+  if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt)
+
   // pravé tlačítko = přiblížení a zaměřovač (jen luk)
   const mouse = g.input.mouse
   const zooming = p.weapon === 'bow' && mouse.right
   if (zooming !== p.zooming) p.zooming = zooming
-  const aimingUi = p.weapon === 'bow' && (p.drawing || p.zooming)
+  const aimingUi = p.superAiming || (p.weapon === 'bow' && (p.drawing || p.zooming))
   if (aimingUi !== p.aimingUi) {
     p.aimingUi = aimingUi
     store.set({ aiming: aimingUi })
@@ -354,36 +421,49 @@ export function updatePlayer(g, dt) {
 
   const running = keys.has('ShiftLeft') || keys.has('ShiftRight')
   let targetSpeed = 0
-  if (moveDir.lengthSq() > 0 && !p.blocking) {
+  if (moveDir.lengthSq() > 0 && !p.blocking && p.dashTimer <= 0) {
     targetSpeed = running ? RUN_SPEED : WALK_SPEED
+    targetSpeed *= p.speedScale || 1
     if (p.attacking) targetSpeed *= 0.2
-    if (p.drawing || p.zooming) targetSpeed *= BOW.moveScale
+    if (p.drawing || p.zooming || p.superAiming) targetSpeed *= BOW.moveScale
     // potůček zpomaluje; po lávce se přechází normálně
     if (g.water) targetSpeed *= g.water.speedScaleAt(p.group.position.x, p.group.position.z)
   }
 
-  p.velocity = THREE.MathUtils.damp(p.velocity, targetSpeed, 12, dt)
-  if (p.velocity > 0.01) {
-    p.group.position.addScaledVector(moveDir, p.velocity * dt)
-    const target = Math.atan2(moveDir.x, moveDir.z)
-    let diff = target - p.facing
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-    p.facing += diff * Math.min(1, dt * 14)
+  // úskok má přednost před běžným pohybem
+  if (p.dashTimer > 0) {
+    p.dashTimer -= dt
+    p.group.position.addScaledVector(p.dashDir, (DASH_DISTANCE / DASH_TIME) * dt)
+    p.velocity = RUN_SPEED
+    if (g.resolveSolids) g.resolveSolids(p.group.position, PLAYER.radius)
+    if (p.dashTimer <= 0) {
+      p.dashTimer = 0
+      p.velocity = 0
+    }
+  } else {
+    p.velocity = THREE.MathUtils.damp(p.velocity, targetSpeed, 12, dt)
+    if (p.velocity > 0.01) {
+      p.group.position.addScaledVector(moveDir, p.velocity * dt)
 
-    p.stepTimer -= dt
-    if (p.stepTimer <= 0) {
-      p.stepTimer = running ? 0.28 : 0.42
-      sfx.step()
+      p.stepTimer -= dt
+      if (p.stepTimer <= 0) {
+        p.stepTimer = running ? 0.28 : 0.42
+        sfx.step()
+      }
     }
   }
 
-  // při míření se postava otáčí za kamerou
-  if (p.drawing || p.zooming) {
-    const target = Math.atan2(-Math.sin(g.cam.yaw), -Math.cos(g.cam.yaw))
-    let diff = target - p.facing
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-    p.facing += diff * Math.min(1, dt * 12)
+  // orientace: při pohybu za směrem chůze, jinak za kamerou
+  const camFacing = Math.atan2(-Math.sin(g.cam.yaw), -Math.cos(g.cam.yaw))
+  let targetFacing = camFacing
+  if (p.dashTimer > 0) {
+    targetFacing = Math.atan2(p.dashDir.x, p.dashDir.z)
+  } else if (!p.drawing && !p.zooming && !p.superAiming && !p.blocking && p.velocity > 0.2 && moveDir.lengthSq() > 0) {
+    targetFacing = Math.atan2(moveDir.x, moveDir.z)
   }
+  let diff = targetFacing - p.facing
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+  p.facing += diff * Math.min(1, dt * 12)
   if (p.model) p.model.rotation.y = p.facing
 
   // výpad při útoku
@@ -472,7 +552,7 @@ export function healPlayer(g, amount) {
   const p = g.player
   if (p.dead) return 0
   const before = p.hp
-  p.hp = Math.min(PLAYER.maxHp, p.hp + amount)
+  p.hp = Math.min(p.maxHp, p.hp + amount)
   const gained = p.hp - before
   if (gained > 0) updateHpUI(g)
   return gained
@@ -490,6 +570,7 @@ export function diePlayer(g) {
   p.drawing = false
   p.aiming = false
   p.zooming = false
+  p.superAiming = false
   p.releaseTimer = 0
   store.set({ aiming: false })
   playClip(g, 'Death_A', 0.1, { once: true, restart: true })
@@ -504,7 +585,7 @@ export function diePlayer(g) {
 }
 
 export function updateHpUI(g) {
-  store.set({ hp: g.player.hp, maxHp: PLAYER.maxHp })
+  store.set({ hp: g.player.hp, maxHp: g.player.maxHp })
 }
 
 // Uvedení hráče do výchozího stavu. `toStart` přesune i na počátek arény.
@@ -514,7 +595,8 @@ export function resetPlayer(g, { toStart = false } = {}) {
     p.group.position.set(0, 0, 0)
     if (g.resolveSolids) g.resolveSolids(p.group.position, PLAYER.radius)
   }
-  p.hp = PLAYER.maxHp
+  applyProgress(g)
+  p.hp = p.maxHp
   p.dead = false
   p.invuln = toStart ? 1.5 : 0
   p.attacking = false
@@ -538,6 +620,10 @@ export function resetPlayer(g, { toStart = false } = {}) {
   p.lungeTimer = 0
   p.velocity = 0
   p.facing = Math.PI
+  p.superCd = 0
+  p.superAiming = false
+  p.dashTimer = 0
+  p.dashCd = 0
   if (p.model) p.model.rotation.y = p.facing
   if (g.input) {
     g.input.mouse.left = false

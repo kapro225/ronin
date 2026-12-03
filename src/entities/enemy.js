@@ -212,7 +212,8 @@ export class Enemy {
     if (this.g && this.g.run) {
       this.g.run.kills++
       this.g.run.score += 100
-      this.g.syncRunUI()
+      if (this.g.addGold) this.g.addGold(100)
+      else this.g.syncRunUI()
     }
     this.attacking = false
     this.attackAction = null

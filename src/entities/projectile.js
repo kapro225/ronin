@@ -129,7 +129,7 @@ export function updateArrows(g, dt) {
 
     if (hit) {
       const dir = a.vel.clone().normalize()
-      hit.e.takeDamage(BOW.damage, dir, hit.center)
+      hit.e.takeDamage(BOW.damage + (g.player.damageBonus || 0), dir, hit.center)
       emitSparks(hit.center, 14)
       sfx.arrowHit()
       remove(alive, i)

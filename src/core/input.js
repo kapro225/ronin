@@ -7,14 +7,26 @@ export function createInput(g) {
   const keys = new Set()
   const mouse = { left: false, right: false }
   const canvas = g.renderer.domElement
+  let lastShift = 0
 
   window.addEventListener('keydown', (e) => {
     audio()
     if (e.code === 'KeyM' && !e.repeat) setMuted(!isMuted())
     if (e.code === 'Escape') {
-      if (store.get().settingsOpen) g.commands.closeSettings()
+      if (store.get().shopOpen) g.commands.closeShop()
+      else if (store.get().settingsOpen) g.commands.closeSettings()
       else if (g.state === 'paused') g.commands.resume()
       else if (g.state === 'playing') g.commands.pause()
+    }
+    if (e.code === 'KeyB' && !e.repeat && (g.state === 'playing' || g.state === 'paused')) {
+      if (store.get().shopOpen) g.commands.closeShop()
+      else g.commands.shop()
+    }
+    if (e.code === 'KeyE' && !e.repeat && g.state === 'playing') g.commands.superDown()
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+      const now = performance.now()
+      if (now - lastShift < 300) g.commands.dash()
+      lastShift = now
     }
     if (e.code === 'Enter' && g.state === 'menu') g.commands.start()
     if (e.code === 'Digit1') g.commands.weapon('sword')
@@ -29,11 +41,15 @@ export function createInput(g) {
     keys.add(e.code)
   })
 
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code)
+    if (e.code === 'KeyE') g.commands.superUp()
+  })
 
   window.addEventListener('blur', () => {
     keys.clear()
     mouse.left = mouse.right = false
+    if (g.commands.superUp) g.commands.superUp()
   })
 
   canvas.addEventListener('mousedown', (e) => {

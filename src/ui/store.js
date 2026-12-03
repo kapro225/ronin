@@ -23,8 +23,13 @@ let state = {
   wave: 1,
   kills: 0,
   score: 0,
+  gold: 0,
   best: 0,
   newRecord: false,
+  shopOpen: false,
+  progress: null,
+  superCd: 0,
+  dashCd: 0,
 }
 
 const subs = new Set()

@@ -297,4 +297,58 @@ export const sfx = {
     env(ctx, lp, 0.2, 0.003, 0.07)
     src.start(t)
   },
+  dash() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.18)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 0.8
+    bp.frequency.setValueAtTime(1100, t)
+    bp.frequency.exponentialRampToValueAtTime(260, t + 0.16)
+    src.connect(bp)
+    env(ctx, bp, 0.32, 0.004, 0.16)
+    src.start(t)
+    src.stop(t + 0.18)
+  },
+  explode() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(130, t)
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.5)
+    env(ctx, osc, 0.9, 0.004, 0.55)
+    osc.start(t)
+    osc.stop(t + 0.6)
+    const src = ctx.createBufferSource()
+    src.buffer = noiseBuffer(ctx, 0.55)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(1800, t)
+    lp.frequency.exponentialRampToValueAtTime(220, t + 0.5)
+    src.connect(lp)
+    env(ctx, lp, 0.65, 0.006, 0.5)
+    src.start(t)
+    src.stop(t + 0.55)
+  },
+  cast() {
+    const ctx = sfxReady()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(180, t)
+    osc.frequency.exponentialRampToValueAtTime(620, t + 0.28)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 1400
+    osc.connect(lp)
+    env(ctx, lp, 0.35, 0.02, 0.3)
+    osc.start(t)
+    osc.stop(t + 0.34)
+  },
 }

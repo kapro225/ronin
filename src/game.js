@@ -13,10 +13,12 @@ import { createInput, lockPointer } from './core/input.js'
 import { createCameraRig } from './core/camera.js'
 import { startLoop } from './core/loop.js'
 import {
+  applyProgress,
   bindMixerEvents,
   createPlayer,
   cycleWeapon,
   damagePlayer,
+  dash,
   initPlayer,
   jump,
   playClip,
@@ -26,13 +28,24 @@ import {
   startAttack,
   switchWeapon,
   updateAmmo,
+  updateHpUI,
   updatePlayer,
 } from './entities/player.js'
 import { clearArrows, updateArrows } from './entities/projectile.js'
+import { createSupers, superDown, superUp, updateSupers } from './entities/supers.js'
 import { clearEnemies, createWaves, spawnEnemy, spawnWave, updateWaves } from './entities/waves.js'
 import { audio, audioState, setVolume, sfx } from './systems/audio.js'
 import { initFx, shake, updateSparks } from './systems/fx.js'
 import { loadSettings, saveSettings } from './systems/settings.js'
+import {
+  buyDash,
+  buySuper,
+  buyUpgrade,
+  defaultProgress,
+  equipSuper,
+  loadProgress,
+  saveProgress,
+} from './systems/progress.js'
 import { bindActions } from './ui/bridge.js'
 import { store } from './ui/store.js'
 
@@ -66,10 +79,13 @@ export async function bootGame() {
     waves: createWaves(),
     state: 'menu',
     run: { wave: 1, kills: 0, score: 0 },
+    progress: loadProgress(),
+    shopResume: false,
     best: 0,
     hitstop: 0,
     projectiles: [],
     stuckArrows: [],
+    supers: createSupers(),
     statusTimer: 0,
     frames: 0,
     fps: 0,
@@ -82,16 +98,19 @@ export async function bootGame() {
   g.resolveSolids = (pos, radius) => {
     const a = resolveCircle(pos, radius, g.structures.colliders)
     const b = resolveCircle(pos, radius, g.trees.colliders)
-    return a || b
+    const c = resolveCircle(pos, radius, g.water.colliders)
+    return a || b || c
   }
   g.isFree = (x, z, radius) =>
     isFree(x, z, radius, g.structures.colliders) &&
-    isFree(x, z, radius, g.trees.colliders)
+    isFree(x, z, radius, g.trees.colliders) &&
+    isFree(x, z, radius, g.water.colliders)
   g.worldHitT = (from, to, radius) => {
     const y = Math.min(from.y, to.y)
     const a = segmentHit(from.x, from.z, to.x, to.z, radius, g.structures.colliders, y)
     const b = segmentHit(from.x, from.z, to.x, to.z, radius, g.trees.colliders, y)
-    return Math.min(a, b)
+    const c = segmentHit(from.x, from.z, to.x, to.z, radius, g.water.colliders, y)
+    return Math.min(a, b, c)
   }
   g.worldHit = (from, to, radius) => g.worldHitT(from, to, radius) < 1
 
@@ -104,7 +123,27 @@ export async function bootGame() {
   }
 
   g.syncRunUI = () =>
-    store.set({ wave: g.run.wave, kills: g.run.kills, score: g.run.score })
+    store.set({ wave: g.run.wave, kills: g.run.kills, score: g.run.score, gold: g.progress.gold })
+
+  g.syncProgressUI = () =>
+    store.set({
+      gold: g.progress.gold,
+      superCd: Math.max(0, Math.ceil(g.player.superCd)),
+      dashCd: Math.max(0, Math.ceil(g.player.dashCd)),
+      progress: {
+        ...g.progress,
+        upgrades: { ...g.progress.upgrades },
+        supers: { ...g.progress.supers },
+      },
+    })
+
+  g.addGold = (amount) => {
+    const n = Math.max(0, Math.floor(Number(amount) || 0))
+    if (!n) return
+    g.progress.gold += n
+    saveProgress(g.progress)
+    g.syncRunUI()
+  }
 
   g.setScreen = (kind) => {
     if (kind === 'dying') commitScore(g)
@@ -120,6 +159,12 @@ export async function bootGame() {
     wave: 1,
     kills: 0,
     score: 0,
+    gold: g.progress.gold,
+    progress: {
+      ...g.progress,
+      upgrades: { ...g.progress.upgrades },
+      supers: { ...g.progress.supers },
+    },
     volume: saved.volume,
     sensitivity: saved.sensitivity,
   })
@@ -138,6 +183,16 @@ export async function bootGame() {
     cycleWeapon: () => cycleWeapon(g),
     settings: () => store.set({ settingsOpen: true }),
     closeSettings: () => store.set({ settingsOpen: false }),
+    shop: () => openShop(g),
+    closeShop: () => closeShop(g),
+    buyUpgrade: (kind) => buyUpgradeCommand(g, kind),
+    buySuper: (kind) => buySuperCommand(g, kind),
+    equipSuper: (kind) => equipSuperCommand(g, kind),
+    buyDash: () => buyDashCommand(g),
+    resetProgress: () => resetProgressCommand(g),
+    superDown: () => superDown(g),
+    superUp: () => superUp(g),
+    dash: () => dash(g),
     setVolume: (v) => {
       setVolume(v)
       store.set({ volume: Math.round(Number(v)) || 0 })
@@ -165,6 +220,13 @@ export async function bootGame() {
     menu: g.commands.menu,
     settings: g.commands.settings,
     closeSettings: g.commands.closeSettings,
+    shop: g.commands.shop,
+    closeShop: g.commands.closeShop,
+    buyUpgrade: g.commands.buyUpgrade,
+    buySuper: g.commands.buySuper,
+    equipSuper: g.commands.equipSuper,
+    buyDash: g.commands.buyDash,
+    resetProgress: g.commands.resetProgress,
     setVolume: g.commands.setVolume,
     setSensitivity: g.commands.setSensitivity,
     resetSettings: g.commands.resetSettings,
@@ -265,6 +327,13 @@ function pauseGame(g) {
   g.input.mouse.left = false
   g.input.mouse.right = false
   g.input.keys.clear()
+  const p = g.player
+  p.drawing = false
+  p.aiming = false
+  p.zooming = false
+  p.superAiming = false
+  p.blocking = false
+  store.set({ aiming: false })
   if (document.pointerLockElement) document.exitPointerLock()
 }
 
@@ -274,7 +343,82 @@ function resumeGame(g) {
   lockPointer(g.renderer.domElement)
 }
 
+// ---------------------------------------------------------------- obchod
+function openShop(g) {
+  if (g.state !== 'playing' && g.state !== 'paused') return false
+  g.shopResume = g.state === 'playing'
+  if (g.state === 'playing') pauseGame(g)
+  store.set({ shopOpen: true })
+  g.syncProgressUI()
+  return true
+}
+
+function closeShop(g) {
+  if (!store.get().shopOpen) return
+  store.set({ shopOpen: false })
+  if (g.shopResume) {
+    g.shopResume = false
+    resumeGame(g)
+  }
+}
+
+function buyUpgradeCommand(g, kind) {
+  const res = buyUpgrade(g.progress, kind)
+  if (!res.ok) return res
+  const gain = applyProgress(g)
+  if (gain > 0 && !g.player.dead) {
+    g.player.hp = Math.min(g.player.maxHp, g.player.hp + gain)
+  }
+  updateHpUI(g)
+  g.syncProgressUI()
+  g.syncRunUI()
+  sfx.ui()
+  return res
+}
+
+function buySuperCommand(g, kind) {
+  const res = buySuper(g.progress, kind)
+  if (!res.ok) return res
+  applyProgress(g)
+  g.syncProgressUI()
+  g.syncRunUI()
+  sfx.ui()
+  return res
+}
+
+function equipSuperCommand(g, kind) {
+  const res = equipSuper(g.progress, kind)
+  if (!res.ok) return res
+  applyProgress(g)
+  g.syncProgressUI()
+  sfx.ui()
+  return res
+}
+
+function buyDashCommand(g) {
+  const res = buyDash(g.progress)
+  if (!res.ok) return res
+  applyProgress(g)
+  g.syncProgressUI()
+  g.syncRunUI()
+  sfx.ui()
+  return res
+}
+
+function resetProgressCommand(g) {
+  g.progress = defaultProgress()
+  saveProgress(g.progress)
+  applyProgress(g)
+  g.player.hp = Math.min(g.player.hp, g.player.maxHp)
+  updateHpUI(g)
+  g.syncProgressUI()
+  g.syncRunUI()
+  sfx.ui()
+  return { ok: true }
+}
+
 function toMenu(g) {
+  closeShop(g)
   resetPlayer(g)
   g.cam.reset()
   clearEnemies(g)
@@ -322,6 +466,7 @@ function update(g, dt) {
   }
   updateWaves(g, dt)
   updateArrows(g, dt)
+  updateSupers(g, dt)
   updateAmmo(g, dt)
 
   updateSparks(dt)
@@ -415,6 +560,54 @@ function debugApi(g) {
     get best() {
       return g.best
     },
+    get progress() {
+      return g.progress
+    },
+    get gold() {
+      return g.progress.gold
+    },
+    get shopOpen() {
+      return store.get().shopOpen
+    },
+    get maxHp() {
+      return g.player.maxHp
+    },
+    get damageBonus() {
+      return g.player.damageBonus
+    },
+    get speedScale() {
+      return g.player.speedScale
+    },
+    get attackScale() {
+      return g.player.attackScale
+    },
+    get hasDash() {
+      return g.player.hasDash
+    },
+    get superKind() {
+      return g.player.superKind
+    },
+    get superCd() {
+      return g.player.superCd
+    },
+    get superAiming() {
+      return g.player.superAiming
+    },
+    addGold: (n) => {
+      g.addGold(n)
+      return g.progress.gold
+    },
+    buyUpgrade: (kind) => buyUpgradeCommand(g, kind).ok,
+    buySuper: (kind) => buySuperCommand(g, kind).ok,
+    equipSuper: (kind) => equipSuperCommand(g, kind).ok,
+    buyDash: () => buyDashCommand(g).ok,
+    resetProgress: () => resetProgressCommand(g),
+    openShop: () => openShop(g),
+    closeShop: () => closeShop(g),
+    dash: () => dash(g),
+    superDown: () => superDown(g),
+    superUp: () => superUp(g),
+    supers: g.supers,
     nextWave: () => {
       g.run.wave++
       spawnWave(g)

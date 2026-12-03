@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { boxCollider } from './collision.js'
 
 // Potůčky, které protínají krajinu jako nekonečné meandrující linie.
 // Voda je vizuální (hladina je nad tmavým dnem), ale zpomaluje hráče i nepřátele.
@@ -108,6 +109,7 @@ export function createWater(scene) {
     bridge,
     ripples,
     meshes: [],
+    colliders: [],
     lastX: Infinity,
     lastZ: Infinity,
     time: 0,
@@ -121,6 +123,7 @@ export function createWater(scene) {
   state.debug = () => ({
     streams: state.streams,
     bridges: state.bridges,
+    colliders: state.colliders.length,
     surfaceY: state.surfaceY,
     bedY: state.bedY,
     opacity: state.opacity,
@@ -181,6 +184,7 @@ function rebuild(state, px, pz) {
 
   const n0 = Math.round((px - VIEW) / BRIDGE_GAP)
   const n1 = Math.round((px + VIEW) / BRIDGE_GAP)
+  state.colliders.length = 0
   state.bridges = buildBridges(state, from, to, n0, n1, px, pz)
 }
 
@@ -297,6 +301,10 @@ function buildBridges(state, from, to, n0, n1, px, pz) {
         put(rails, r++, x, 0.6, bz, 0.1, 0.1, BRIDGE_HALF_Z * 2)
         for (const end of [-1, 1]) {
           put(posts, p++, x, 0.53, bz + end * (BRIDGE_HALF_Z - 0.2), 0.16, 1.06, 0.16)
+        }
+        // bočnice jsou pevné, aby se z lávky nedalo sejít do vody
+        if (Math.hypot(bx - px, bz - pz) < 95) {
+          state.colliders.push(boxCollider(x, bz, 0.12, BRIDGE_HALF_Z * 2, 0, 1.1))
         }
       }
     }

@@ -18,6 +18,9 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 |---|---|
 | **W A S D** | pohyb (relativně ke kameře) |
 | **Shift** | běh |
+| **Shift + Shift** | dash (po koupi v obchodě) |
+| **E** | superschopnost (ohnivá koule: držet = mířit, pustit = hodit) |
+| **B** | obchod (hra se pozastaví) |
 | **Space** | skok |
 | **LMB** | meč: útok (klikni v rytmu = kombo, 4 různé seky) / luk: držet = natahovat, pustit = výstřel |
 | **RMB** | meč: blok (držet) / luk: míření se zaměřovačem |
@@ -35,10 +38,11 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - titulní obrazovka s kartou režimu „Přežití" a tlačítkem Hrát, podklad tvoří západ slunce
 - pauza na `Esc`: Pokračovat / Restart / Nastavení / Zpět do menu
 - smrt: pád postavy, pak panel „Zemřel jsi" s Zkusit znovu / Zpět do menu (bez auto-respawnu)
-- HUD (zdraví, vlna, zabití, skóre, nápověda) se zobrazuje jen při hraní
+- HUD (zdraví, vlna, zabití, skóre, zlaťáky, ikony schopností, nápověda) se zobrazuje jen při hraní
 - konec kola ukáže skóre, vlnu, počet zabití a rekord (ukládá se do localStorage)
-- panel **Nastavení** jde otevřít z menu i z pauzy: hlasitost 0–100, citlivost myši 0,2–3×, tlačítka Výchozí a Hotovo, `Esc` panel zavře
+- panel **Nastavení** jde otevřít z menu i z pauzy: hlasitost 0–100, citlivost myši 0,2–3×, tlačítka Výchozí, Hotovo a Smazat postup, `Esc` panel zavře
 - nastavení se ukládá do `localStorage: ronin.settings` a aplikuje se okamžitě
+- **obchod** na `B` se dá otevřít kdykoliv během hry i z pauzy; hra se u něj pozastaví, zavírá se `B`, `Esc` nebo křížkem
 
 **Pohyb a kamera**
 - rovná aréna s dlaždicovou texturou trávy a hlíny, západ slunce, teplá mlha a dlouhé stíny
@@ -55,6 +59,8 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 - šípy se o kmeny a stavby zastaví a zapíchnou se do nich
 - potůčky s meandry, tmavým dnem a průhlednou hladinou s odlesky západu
 - dřevěné lávky přes potůčky; mimo lávku voda zpomalí hráče na 45 % a nepřítele na 72 %
+- bočnice lávek mají collidery, takže se z prken nedá sejít; po celé průchozí šířce mostu se nezpomaluje
+- postava se při pohybu otáčí za směrem chůze, při stání, blokování a míření za kamerou
 - při brodění se na hladině dělají kroužky; stromy, kameny i potůčky se generují kolem hráče
 - kamera 3. osoby s orbitou, zoomem a plynulým dojezdem
 - kamera se vyhýbá nepřátelům, domům, věžím i kmenům, aby nekončila uvnitř modelu
@@ -81,10 +87,35 @@ Produkční build: `npm run build` (výsledek v `dist/`), náhled: `npm run prev
 **Vlny a skóre**
 - první vlna = 2 nepřátelé, každá další vlna přidá jednoho (max 5) a +10 % HP (max 2×)
 - od 3. vlny je mezi nepřáteli jeden střelec, od 6. vlny dva (nahrazují poslední sloty)
-- za vyčištěnou vlnu hráč dostane +10 HP (max 100) a kraje obrazovky zezelenají
-- zabití = 100 bodů, vyčištěná vlna = 200 bodů
+- za vyčištěnou vlnu hráč dostane +10 HP (do maxima) a kraje obrazovky zezelenají
+- zabití = 100 bodů a 100 zlaťáků, vyčištěná vlna = 200 bodů a 200 zlaťáků
+- zlaťáky se ukládají zvlášť od skóre, takže nákup nesnižuje rekord
 - mezi vlnami 2,5 s pauza, noví nepřátelé se rozmisťují do kruhu kolem hráče
 - rekord se ukládá při smrti (`localStorage: ronin.best`) a ukazuje se v menu i na konci kola
+
+**Zlaťáky, obchod a trvalý postup**
+- zlaťáky se přičítají ve stejné výši jako skóre: 100 za zabití, 200 za vlnu
+- obchod na `B` pozastaví hru a nabízí trvalá vylepšení s pevným ceníkem a stropem 5 úrovní:
+
+| Vylepšení | Za úroveň | Cena |
+|---|---:|---:|
+| Max HP | +10 (i aktuální zdraví) | 300 |
+| Poškození | +5 (meč i luk) | 400 |
+| Rychlost pohybu | +2 % | 350 |
+| Rychlost útoku | +8 % (švih meče) | 450 |
+
+- zlaťáky, úrovně, koupené superschopnosti, nasazená schopnost i dash se ukládají do `localStorage: ronin.progress`
+- postup přežije smrt, restart i obnovení stránky; v nastavení jde smazat tlačítkem **Smazat postup**
+
+**Superschopnosti**
+- koupíš obě, ale nasazenou máš vždy jen jednu; přepíná se v obchodě
+- ovládání `E`, cooldown 60 s, odpočet je vidět v HUD
+- **Ohnivá koule** — drž `E` pro míření se zaměřovačem a kamerou přes rameno, puštěním koule vystřelí; exploze o poloměru 6 m dá 120 poškození + 10 za každou úroveň damage upgradu
+- **Ultra heal** — okamžitě obnoví 80 % maximálního zdraví
+
+**Dash**
+- trvalé vylepšení za 1200 zlaťáků, kupuje se jednou
+- dvojklik `Shift` udělá úsek 3,8 m, cooldown 4 s a na 0,2 s dá nesmrtelnost
 
 **Luk a šípy**
 - přepínání meč / luk klávesami `1` `2`, přes `Q` i kolečkem; neaktivní zbraň visí na zádech
@@ -118,7 +149,7 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
 | Meč nepřátel (jednoruční) | KayKit Adventurers | CC0 |
 | Luk, toulec, šíp | KayKit Adventurers | CC0 |
 
-## Struktura (28 modulů)
+## Struktura (31 modulů)
 
 ```
 ~/Documents/hra/
@@ -145,18 +176,21 @@ Vše CC0, leží v `~/Documents/hra/modely/` a do hry jsou napojené symlinkem `
         │   ├── camera.js     # orbit kamera, kolize, otřes
         │   └── loop.js       # requestAnimationFrame + dt
         ├── entities/
-        │   ├── player.js     # model, animace, pohyb, útok, luk, zdraví
+        │   ├── player.js     # model, animace, pohyb, útok, luk, zdraví, dash
         │   ├── weapons.js    # meč a luk v ruce, zbraň a toulec na zádech
         │   ├── projectile.js # let šípu, zásah, zapíchnutí
+        │   ├── supers.js     # ohnivá koule, ultra heal, cooldowny
         │   ├── enemy.js      # class Enemy + AI
         │   └── waves.js      # spawn, úklid, nové vlny
         ├── systems/
         │   ├── audio.js      # WebAudio synth, hlasitost, mute
         │   ├── fx.js         # jiskry, otřes, vignette, zelený záblesk
         │   ├── settings.js   # načtení/uložení nastavení (localStorage)
+        │   ├── progress.js   # zlaťáky, vylepšení, superschopnosti (localStorage)
         │   └── combat.js     # zásah mečem (kužel)
         └── ui/
             ├── App.jsx       # HUD, loader, menu, pauza, smrt
+            ├── Shop.jsx      # stálý obchod
             ├── store.js      # globální UI store
             ├── bridge.js     # propojení React ↔ hra
             ├── mount.jsx     # mount Reactu
@@ -170,7 +204,9 @@ waves, stav obrazovky). Moduly dostávají `g` parametrem — žádné cirkulár
 
 `http://localhost:5173/?debug` zpřístupní `window.__hra` (scéna, hráč, nepřátelé,
 animace, `attack()`, `setBlock()`, `setCam()`, `hurt()`, `killAll()`, `spawnArcher()`,
-`setWave(n)`, `store`, `resolveSolids()`, `isFree()`, `worldHit()`, `env` s vodou, lesem a stavbami)
+`setWave(n)`, `store`, `resolveSolids()`, `isFree()`, `worldHit()`, `env` s vodou, lesem
+a stavbami, dále `progress`, `addGold()`, `buyUpgrade()`, `buySuper()`, `buyDash()`,
+`equipSuper()`, `openShop()`, `closeShop()`, `superDown()`, `superUp()`, `dash()`)
 pro testování v konzoli nebo v Playwrightu. Bez `?debug`
 nejsou žádné globální hacky.
 

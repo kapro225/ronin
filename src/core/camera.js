@@ -58,7 +58,10 @@ function updateCamera(g, rig, dt) {
   rig.target.set(p.position.x, p.position.y + 1.35, p.position.z)
 
   const pl = g.player
-  const aimCam = !rig.freeCam && pl.weapon === 'bow' && (pl.drawing || pl.zooming)
+  const aimCam =
+    !rig.freeCam &&
+    (pl.superAiming ||
+      (pl.weapon === 'bow' && (pl.drawing || pl.zooming)))
   lookWant.copy(rig.target)
 
   if (aimCam) {
@@ -122,8 +125,9 @@ function updateCamera(g, rig, dt) {
   g.camera.position.copy(rig.pos)
   g.camera.lookAt(rig.look)
 
-  // míření lukem zúží zorné pole
-  const wantFov = pl.weapon === 'bow' && pl.zooming ? CAMERA.aimFov : CAMERA.fov
+  // míření lukem nebo schopností zúží zorné pole
+  const wantFov =
+    (pl.weapon === 'bow' && pl.zooming) || pl.superAiming ? CAMERA.aimFov : CAMERA.fov
   rig.fov = THREE.MathUtils.damp(rig.fov, wantFov, 10, dt)
   if (Math.abs(g.camera.fov - rig.fov) > 0.01) {
     g.camera.fov = rig.fov

@@ -112,6 +112,7 @@ export function updateWaves(g, dt) {
     g.waves.cleared = true
     if (!g.player.dead) {
       g.run.score += 200
+      if (g.addGold) g.addGold(200)
       g.run.wave++
       g.syncRunUI()
       // odměna za vlnu: +10 HP a zelený záblesk krajů

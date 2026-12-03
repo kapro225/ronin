@@ -20,7 +20,7 @@ export function playerHitCheck(g) {
     if (to.dot(fwd) < PLAYER.arc) continue
 
     const point = e.root.position.clone().addScaledVector(to, -0.25).setY(1.15)
-    e.takeDamage(PLAYER.damage, to, point)
+    e.takeDamage(PLAYER.damage + (p.damageBonus || 0), to, point)
     emitSparks(point, 18)
     sfx.hit()
     g.hitstop = 0.055
